@@ -117,6 +117,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         if req.get("model") != self.model:
             return self.refuse(403, f"this run may only use {self.model}")
         req = {**SAMPLING, **req}
+        self.save(req)
         t0, ttft, last, answered = time.monotonic(), None, {}, False
         conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=3600)
         status = 502
@@ -158,6 +159,17 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             conn.close()
             self.record(status, stream_flag=bool(req.get("stream")), wall=time.monotonic() - t0,
                         ttft=ttft, last=last)
+
+    def save(self, req):
+        """The exact request, for replaying this work against another setting."""
+        if not self.log_file:
+            return
+        d = os.path.join(os.path.dirname(self.log_file), "requests")
+        try:
+            os.makedirs(d, exist_ok=True)
+            Path(d, f"{time.time_ns()}-{self.tags.get('step', 'call')}.json").write_text(json.dumps(req))
+        except OSError as e:
+            print(f"magnitude-proxy: request not saved: {e}", file=sys.stderr, flush=True)
 
     def record(self, status, stream_flag, wall, ttft, last):
         if not self.log_file:
