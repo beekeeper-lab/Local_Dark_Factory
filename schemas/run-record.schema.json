@@ -345,7 +345,7 @@
           ]
         },
         "provider": {
-          "const": "ollama"
+          "enum": ["ollama", "magnitude"]
         }
       }
     }
