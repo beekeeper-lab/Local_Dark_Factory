@@ -628,14 +628,6 @@ run_step() { # <step> [-- <extra args carried through to the child>]
       # contain. Found by bench/phase1-audit.sh asking whether each step of the
       # tier ended PASS, which is a different question and the right one.
       "$PIPELINE_DIR/step.sh" "$RUN_DIR" "$step" start
-      # FACTORY_SKIP_AUDITS=1: no judge at all. Recorded the way an advisory
-      # audit that reached no verdict is, so the PR says nothing audited it.
-      if [ "${FACTORY_SKIP_AUDITS:-0}" = 1 ]; then
-        printf '\nSKIPPED  %s — FACTORY_SKIP_AUDITS=1, no judge was asked.\n' "$step"
-        record_advisory "$step" 0 "SKIPPED by the operator: no judge ran"
-        "$PIPELINE_DIR/step.sh" "$RUN_DIR" "$step" end PASS
-        return 0
-      fi
       # The package rubric is arithmetic on files the controller wrote: matching
       # start/end pairs, a status that agrees with the log, verdict files under
       # names the driver can read. The controller settles those before the judge
@@ -650,6 +642,15 @@ run_step() { # <step> [-- <extra args carried through to the child>]
           record_failure "$step" "$pc" "the run record is not internally consistent"
           halt "$step" "$pc"
         fi
+      fi
+      # FACTORY_SKIP_AUDITS=1: no judge at all (the deterministic package check above
+      # still ran). Recorded the way an advisory
+      # audit that reached no verdict is, so the PR says nothing audited it.
+      if [ "${FACTORY_SKIP_AUDITS:-0}" = 1 ]; then
+        printf '\nSKIPPED  %s — FACTORY_SKIP_AUDITS=1, no judge was asked.\n' "$step"
+        record_advisory "$step" 0 "SKIPPED by the operator: no judge ran"
+        "$PIPELINE_DIR/step.sh" "$RUN_DIR" "$step" end PASS
+        return 0
       fi
       # The judge does not run as a pi session. gpt-oss reaches for a
       # `repo_browser` tool namespace that does not exist here, gets nothing, and
