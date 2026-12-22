@@ -84,6 +84,44 @@ MODEL="$(jq -r --arg r "$ROLE" '.roles[$r].model // empty' "$ROLES_FILE")"
 [ -n "$MODEL" ] || die "roles.json has no model for role '$ROLE'"
 WANT_CTX="$(jq -r --arg r "$ROLE" '.roles[$r].num_ctx // empty' "$ROLES_FILE")"
 
+# -- Magnitude (engine.sh) ----------------------------------------------------
+# Same contract and exit codes. Context and drafter are settings on the server
+# rather than request fields, so they are set here before the load.
+source "$PIPELINE_DIR/engine.sh"
+if [ "$(role_engine "$ROLES_FILE" "$ROLE")" = magnitude ]; then
+  m() { jq -r --arg r "$ROLE" ".roles[\$r].magnitude.$1 // empty" "$ROLES_FILE"; }
+  MODEL="$(m model)"; T0="$(date +%s.%N)"; EVICTED=""
+  rec() { # rec <outcome>
+    [ -n "$RECORD" ] || return 0
+    jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg role "$ROLE" --arg model "$MODEL" --arg out "$1" --arg ev "$EVICTED" \
+      --argjson secs "$(awk -v a="$T0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')" --arg ctx "$(m num_ctx)" \
+      '{ts:$ts, role:$role, model:$model, engine:"magnitude", outcome:$out, load_seconds:$secs,
+        evicted:($ev | split(" ") | map(select(. != ""))), context:$ctx}' >> "$RECORD" 2>/dev/null || true
+  }
+  if [ "$CHECK_ONLY" = 1 ]; then magnitude_cli status | grep 'Active model'; exit 0; fi
+  "$(factory_python)" "$PIPELINE_DIR/magnitude.py" check || { rec refused; exit 3; }
+  DIGEST="$(magnitude_digest "$(m gguf)")" || { printf 'UNHEALTHY  %s: no weights file\n' "$MODEL" >&2; rec unhealthy; exit 3; }
+  if [ -n "$EXPECT" ] && [ "$DIGEST" != "$EXPECT" ]; then
+    printf 'UNHEALTHY  %s: digest %s, the run declared %s\n' "$MODEL" "$DIGEST" "$EXPECT" >&2; rec unhealthy; exit 3
+  fi
+  # One engine at a time: whatever Ollama holds goes first.
+  for other in $(curl -s --max-time 10 "$HOST/api/ps" | jq -r '.models[]?.name'); do
+    curl -s --max-time 60 "$HOST/api/generate" -d "$(jq -nc --arg o "$other" '{model:$o, keep_alive:0}')" >/dev/null 2>&1 || true
+    EVICTED="$EVICTED $other"; printf 'EVICTED  %s from Ollama\n' "$other"
+  done
+  magnitude_cli models drafter "$MODEL" "$(m drafter)" >/dev/null \
+    && magnitude_cli models context "$MODEL" "$(m context)" >/dev/null \
+    && magnitude_cli models load "$MODEL" >/dev/null || { rec load_failed; exit 2; }
+  for _ in $(seq 1 120); do
+    magnitude_cli models list | grep -F "$MODEL" | grep -qE 'Ready|Loaded' && break
+    sleep 5
+  done
+  magnitude_cli models list | grep -F "$MODEL" | grep -qE 'Ready|Loaded' || { rec load_failed; exit 2; }
+  printf 'LOADED  %s on Magnitude at %s, drafter %s, digest %s\n' "$MODEL" "$(m num_ctx)" "$(m drafter)" "$DIGEST"
+  rec loaded
+  exit 0
+fi
+
 loaded_ctx() { # the context of the loaded instance, or empty
   curl -s --max-time 10 "$HOST/api/ps" 2>/dev/null \
     | jq -r --arg m "$MODEL" '[.models[]? | select(.name == $m) | .context_length] | first // empty'

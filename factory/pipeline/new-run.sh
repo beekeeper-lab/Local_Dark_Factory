@@ -135,6 +135,14 @@ dev_dig="$(awk -v m="$dev_model" '$1==m{print $2}' <<<"$OLLAMA_LIST" | head -1)"
 judge_dig="$(awk -v m="$judge_model" '$1==m{print $2}' <<<"$OLLAMA_LIST" | head -1)"
 [ -n "$dev_dig" ] && dev_cond="$(jq -c --arg d "$dev_dig" '. + {digest:$d}' <<<"$dev_cond")"
 [ -n "$judge_dig" ] && judge_cond="$(jq -c --arg d "$judge_dig" '. + {digest:$d}' <<<"$judge_cond")"
+source "$PIPELINE_DIR/engine.sh"
+if [ "$(role_engine "$ROLES" developer)" = magnitude ]; then
+  dev_dig="$(magnitude_digest "$(jq -r '.roles.developer.magnitude.gguf' "$ROLES")")" \
+    || die "no Magnitude weights file for the developer; the run record cannot say what this run ran on"
+  dev_cond="$(jq -c --arg d "$dev_dig" --slurpfile r "$ROLES" \
+    '. + {provider:"magnitude", model:$r[0].roles.developer.magnitude.model,
+          num_ctx:$r[0].roles.developer.magnitude.num_ctx, digest:$d}' <<<"$dev_cond")"
+fi
 
 gates_ref="$(jq -r '.gates_ref // "factory/gates.lock.yaml"' "$CONFIG_PATH" 2>/dev/null)"
 gates_digest=""

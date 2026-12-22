@@ -137,6 +137,14 @@ ROLE_MODEL="$(jq -r '.model' <<<"$ROLE_CFG")"
 ROLE_CTX="$(jq -r '.num_ctx // empty' <<<"$ROLE_CFG")"
 ROLE_THINKING="$(jq -r '.thinking // empty' <<<"$ROLE_CFG")"
 
+source "$PIPELINE_DIR/engine.sh"
+ENGINE="$(role_engine "$ROLES_FILE" "$ROLE")"
+if [ "$ENGINE" = magnitude ]; then
+  ROLE_PROVIDER=magnitude
+  ROLE_MODEL="$(jq -r '.magnitude.model' <<<"$ROLE_CFG")"
+  ROLE_CTX="$(jq -r '.magnitude.num_ctx' <<<"$ROLE_CFG")"
+fi
+
 # Provider allow-list (spec §08). Refuse rather than warn: a frontier provider
 # reaching the runtime is the one failure this design must make impossible.
 jq -e --arg p "$ROLE_PROVIDER" '.provider_allowlist | index($p)' "$ROLES_FILE" >/dev/null \
@@ -144,8 +152,13 @@ jq -e --arg p "$ROLE_PROVIDER" '.provider_allowlist | index($p)' "$ROLES_FILE" >
 
 # Assert the weights exist before spending a step on them; a silently-substituted
 # model is the "wrong model loaded" fault the plan wants blocked, not tolerated.
-MODEL_DIGEST="$(ollama list 2>/dev/null | awk -v m="$ROLE_MODEL" '$1 == m {d=$2} END {print d}')"
-[ -n "$MODEL_DIGEST" ] || die "model '$ROLE_MODEL' for role '$ROLE' is not present in ollama"
+if [ "$ENGINE" = magnitude ]; then
+  MODEL_DIGEST="$(magnitude_digest "$(jq -r '.magnitude.gguf' <<<"$ROLE_CFG")")" \
+    || die "no weights file for the Magnitude model of role '$ROLE'"
+else
+  MODEL_DIGEST="$(ollama list 2>/dev/null | awk -v m="$ROLE_MODEL" '$1 == m {d=$2} END {print d}')"
+  [ -n "$MODEL_DIGEST" ] || die "model '$ROLE_MODEL' for role '$ROLE' is not present in ollama"
+fi
 
 # And it is the same weights the run started with.
 #
@@ -391,13 +404,28 @@ ensure_role_loaded() {
   return 0
 }
 
+# Uncontained pi would read the user's own catalogue and need the key itself.
+[ "$ENGINE" != magnitude ] || [ "$CONTAIN" = 1 ] \
+  || die "$STEP: Magnitude is only reached from the contained worker, through its filtering proxy"
+
 if [ "$CONTAIN" = 1 ]; then
   GW_DIR="${FACTORY_MODEL_SOCKET_DIR:-}"
   GW_STARTED=0
   if [ -z "$GW_DIR" ]; then
     # gateway_upstream is the gateway's own default unless this run is being
     # recorded (FACTORY_INFERENCE_RECORD, lib.sh), when it is the recorder.
-    GW_DIR="$("$PIPELINE_DIR/model-gateway.sh" start --upstream "$(gateway_upstream)")" || die "could not open a model gateway; refusing to run the worker uncontained"
+    if [ "$ENGINE" != magnitude ]; then
+      GW_DIR="$("$PIPELINE_DIR/model-gateway.sh" start --upstream "$(gateway_upstream)")" || die "could not open a model gateway; refusing to run the worker uncontained"
+    else
+      PX_PORT="$(mktemp)"
+      "$(factory_python)" "$PIPELINE_DIR/magnitude.py" serve --model "$ROLE_MODEL" --port-file "$PX_PORT" \
+        --log "$RUN_DIR/inference/calls.jsonl" --tag "role=$ROLE" --tag "step=$STEP" --parent-pid "$$" \
+        >&2 </dev/null &
+      for _ in $(seq 1 50); do [ -s "$PX_PORT" ] && break; sleep 0.1; done
+      [ -s "$PX_PORT" ] || die "the Magnitude proxy did not start"
+      UPSTREAM="127.0.0.1:$(cat "$PX_PORT")"; rm -f "$PX_PORT"
+      GW_DIR="$("$PIPELINE_DIR/model-gateway.sh" start --upstream "$UPSTREAM")" || die "could not open a model gateway; refusing to run the worker uncontained"
+    fi
     GW_STARTED=1
   fi
   # Load after the gateway, not before it. Loading first meant a run whose
@@ -418,6 +446,17 @@ if [ "$CONTAIN" = 1 ]; then
   mkdir -p "$AGENT_DIR/sessions"
   cp "$HOME/.pi/agent/models.json" "$AGENT_DIR/models.json" 2>/dev/null \
     || die "no ~/.pi/agent/models.json to give the contained worker; it would refuse every --model"
+
+  # A catalogue entry for the Magnitude model, in the worker's copy only.
+  if [ "$ENGINE" = magnitude ]; then
+    jq --arg m "$ROLE_MODEL" --argjson c "$ROLE_CTX" \
+      '.providers.magnitude = {baseUrl:"http://127.0.0.1:11434/inference/v1", api:"openai-completions",
+         apiKey:"held-by-the-proxy", models:[{id:$m, name:$m, reasoning:true, input:["text"],
+         contextWindow:$c, maxTokens:32768}]}' \
+      "$AGENT_DIR/models.json" > "$AGENT_DIR/models.json.tmp" \
+      && mv "$AGENT_DIR/models.json.tmp" "$AGENT_DIR/models.json" \
+      || die "could not add the Magnitude model to the worker's catalogue"
+  fi
 
   # Make the declared context the real one.
   #
@@ -618,6 +657,8 @@ fi
 # separately.
 OBS_CTX="$(curl -s --max-time 5 "${OLLAMA_HOST:-http://127.0.0.1:11434}/api/ps" 2>/dev/null \
   | jq -r --arg m "$ROLE_MODEL" '[.models[]? | select(.name == $m) | .context_length] | last // empty' 2>/dev/null || true)"
+
+if [ "$ENGINE" = magnitude ]; then OBS_CTX="$ROLE_CTX"; fi
 
 if [ "${COMPACTIONS:-0}" -gt 0 ]; then
   printf 'WARN   %s   the session COMPACTED %s time(s) — it ran out of context and lost\n' "$STEP" "$COMPACTIONS" >&2
