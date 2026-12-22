@@ -98,11 +98,31 @@ def test_rsvp_has_exactly_the_four_named_values() -> None:
             f"RSVP status {value!r} is named by ac2 and is not in the domain source"
         )
     # "and rejects anything else" — a fifth status is a different contract from
-    # the one the bean asked for, and every later bean reads this one.
-    for extra in ("Tentative", "Waitlist", "Maybe", "Unknown", "Invited"):
-        assert extra.lower() not in src, (
-            f"ac2 says exactly four RSVP values; {extra!r} appears in the domain source"
+    # the one the bean asked for, and every later bean reads this one. Read the
+    # enum's own values: searching the source for "unknown" failed a correct
+    # implementation for its error message, "unknown rsvp status".
+    enums = [v for v in _class_strings() if {"confirmed", "declined"} <= v]
+    assert enums, "no class in the domain declares the RSVP values"
+    for values in enums:
+        assert values == {e.lower() for e in expected}, (
+            f"ac2 says exactly four RSVP values; a class declares {sorted(values)}"
         )
+
+
+def _class_strings() -> list[set[str]]:
+    """Per class, the string values assigned to its attributes, lower-cased."""
+    found = []
+    for py in _domain_files():
+        for node in ast.walk(ast.parse(py.read_text(), filename=str(py))):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            values = set()
+            for stmt in node.body:
+                value = getattr(stmt, "value", None) if isinstance(stmt, ast.Assign) else None
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    values.add(value.value.lower())
+            found.append(values)
+    return found
 
 
 # --- ac5: "rejects more than 500 guests, 60 tables, or 5000 rules" ----------
