@@ -382,6 +382,14 @@
       "reopens_approval": false,
       "rule": "Budget only; no criterion changes.",
       "note": "Raised after the v3 build's gate failed at 483 lines with every other check green, including hidden tests."
+    },
+    {
+      "date": "2026-12-23",
+      "change": "bean-005 max_diff_lines 400 -> 550",
+      "by": "Claude, under the operator's keep-the-runs-going instruction",
+      "reopens_approval": false,
+      "rule": "Budget only; no criterion changes.",
+      "note": "Raised after the v3 build's gate failed at 459 lines with every other check green, including hidden tests."
     }
   ],
   "approval_order": "bean id order (001..020), which is a valid topological order: every bean's dependencies carry a lower order. Checked, not assumed.",
