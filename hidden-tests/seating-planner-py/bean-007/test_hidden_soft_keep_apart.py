@@ -88,7 +88,7 @@ def _api() -> tuple[Any, ...]:
     kind_enum = _first_attr(rules_mod, ("RuleType", "RuleKind"))
     # The entry point that returns a chart, under whichever name this build's
     # history has given it so far.
-    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard"))
+    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard", "solve"))
     return Event, Guest, RsvpStatus, Table, Hardness, Rule, kind_enum, solve_fn
 
 
@@ -104,7 +104,7 @@ def _solve(event: Any) -> dict[str, str]:
 
 def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int, tuple[str, ...]]]) -> Any:
     Event, Guest, RsvpStatus, Table, Hardness, Rule, kind_enum, _ = _api()
-    status_field = _first_field(Guest, ("rsvp_status", "status"))
+    status_field = _first_field(Guest, ("rsvp_status", "rsvp", "status"))
     rule_kind_field = _first_field(Rule, ("kind", "rule_type", "type"))
     rule_guests_field = _first_field(Rule, ("guests", "guest_ids"))
 
@@ -122,7 +122,7 @@ def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int
             id=rid,
             hardness=Hardness.SOFT,
             weight=w,
-            **{rule_kind_field: kinds[kind], rule_guests_field: gids},
+            **{rule_kind_field: kinds[kind], rule_guests_field: list(gids)},
         )
         for rid, kind, w, gids in rules
     ]
