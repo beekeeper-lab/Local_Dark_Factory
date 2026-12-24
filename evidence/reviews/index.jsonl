@@ -81,3 +81,4 @@
 {"run_id": "bean-020-20261224T144523Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-020-20261224T144523Z.md"}
 {"run_id": "bean-021-20261224T161809Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-021-20261224T161809Z.md"}
 {"run_id": "bean-022-20261224T171026Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "edge-case", "defect": "repeated group member counted twice by pre-flight check", "source": "evidence/reviews/bean-022-20261224T171026Z.md"}
+{"run_id": "bean-023-20261224T181429Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-023-20261224T181429Z.md"}
