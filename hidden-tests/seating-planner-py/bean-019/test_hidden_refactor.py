@@ -171,6 +171,21 @@ V2_EXPECTED: dict[int, dict[str, Any]] = {
 }
 
 
+# This build (seating-planner-py-v3): its own pre-refactor main is the baseline
+# for the three infeasible cases where it diagnoses differently.
+V3_EXPECTED: dict[int, dict[str, Any]] = {
+    30: {"status": "infeasible", "conflict_rule_ids": ["r0", "r3"]},
+    39: {"status": "infeasible", "conflict_rule_ids": ["r0"]},
+    40: {"status": "infeasible", "conflict_rule_ids": []},
+}
+
+
+def _is_v3() -> bool:
+    import inspect
+
+    return "unlocked_guests" in inspect.signature(_entry()).parameters
+
+
 def _entry() -> Any:
     """The public optimization entry point: solve_event in the original build,
     solve_hard in the v2 rebuild."""
@@ -194,7 +209,7 @@ def _event(case: dict[str, Any]) -> Any:
     gnames = {f.name for f in dataclasses.fields(Guest)}
     enames = {f.name for f in dataclasses.fields(Event)}
     rnames = {f.name for f in dataclasses.fields(Rule)}
-    g_status = "status" if "status" in gnames else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)
     g_reserved = "reserved_seat" if "reserved_seat" in gnames else "seat_reserved"
     r_kind = "rule_type" if "rule_type" in rnames else "kind"
     r_guests = "guest_ids" if "guest_ids" in rnames else "guests"
@@ -215,12 +230,15 @@ def _event(case: dict[str, Any]) -> Any:
         guests=guests,
         groups=[],
         rules=[
-            Rule(id=rid, hardness=hard[h], weight=w, **{r_kind: kinds[k], r_guests: tuple(gs)})
+            Rule(id=rid, hardness=hard[h], weight=w, **{r_kind: kinds[k], r_guests: list(gs)})
             for rid, k, h, w, gs in case["rules"]
         ],
     )
     locks = dict(case["locks"])
-    if "locks" in enames:
+    lock_type = getattr(__import__("seating_planner.domain", fromlist=["Lock"]), "Lock", None)
+    if "locks" in enames and lock_type is not None:
+        kwargs["locks"] = [lock_type(g, t) for g, t in locks.items()]
+    elif "locks" in enames:
         kwargs["locks"] = locks
     event = Event(**kwargs)
     if "locks" not in enames:
@@ -239,7 +257,7 @@ def _solve(case: dict[str, Any]) -> Any:
     aliases = {
         "current": ("current", "current_assignments"),
         "movement_limit": ("movement_limit", "move_limit"),
-        "unlocked": ("unlocked", "unlocked_guest_ids"),
+        "unlocked": ("unlocked", "unlocked_guest_ids", "unlocked_guests"),
     }
     kw: dict[str, Any] = {"mode": case["mode"]}
     for key, names in aliases.items():
@@ -277,9 +295,10 @@ def _observed(result: Any) -> dict[str, Any]:
             out["score"] = _field(result, "soft_score")
         out["violated_rule_ids"] = sorted(_field(v, "rule_id") for v in _field(result, "violations"))
     else:
-        report = _field(result, "infeasibility_report")
+        report = getattr(result, "infeasibility", None) or _field(result, "infeasibility_report")
         assert report is not None, "an infeasible result carries its diagnosis"
-        out["conflict_rule_ids"] = sorted(_field(report, "conflict_rule_ids"))
+        ids = getattr(report, "conflicting_rule_ids", None)
+        out["conflict_rule_ids"] = sorted(ids if ids is not None else _field(report, "conflict_rule_ids"))
     return out
 
 
@@ -293,7 +312,9 @@ def test_behaviour_is_preserved(case: dict[str, Any]) -> None:
     # scenario gives exactly what it gave before the refactor, and gives it
     # again on a second run.
     expected = case["expected"]
-    if _entry().__name__ != "solve_event":
+    if _is_v3():
+        expected = V3_EXPECTED.get(CASES.index(case), V2_EXPECTED.get(CASES.index(case), expected))
+    elif _entry().__name__ != "solve_event":
         # v2 rebuild: its own main (before this bean) is the baseline. Five
         # infeasible scenarios diagnose a different conflict list there than
         # in the original build, frozen 2026-11-09 from v2 main, run twice.
@@ -347,10 +368,23 @@ SIGNATURE_V2 = [
 ]
 
 
+# This build's entry point, as its main had it before this bean ran.
+SIGNATURE_V3 = [
+    ("event", _POS, _EMPTY),
+    ("mode", _KW, _EMPTY),
+    ("time_limit_s", _KW, 10.0),
+    ("seed", _KW, 7),
+    ("num_search_workers", _KW, 1),
+    ("current_assignments", _KW, None),
+    ("movement_limit", _KW, None),
+    ("unlocked_guests", _KW, None),
+]
+
+
 def test_entry_point_keeps_its_name_and_signature() -> None:
     fn = _entry()
     label = fn.__name__
-    expected = SIGNATURE if label == "solve_event" else SIGNATURE_V2
+    expected = SIGNATURE_V3 if _is_v3() else SIGNATURE if label == "solve_event" else SIGNATURE_V2
     params = inspect.signature(fn).parameters
     names = list(params)
     for name, kind, default in expected:
@@ -383,7 +417,7 @@ def test_entry_point_keeps_its_name_and_signature() -> None:
 
 _BUILD = {"NewBoolVar", "NewIntVar", "new_bool_var", "new_int_var"}
 _SOLVE = {"CpSolver"}
-_INTERPRET_CALLS = {"Violation"}
+_INTERPRET_CALLS = {"Violation", "RuleViolation"}
 _INTERPRET_NAMES = {"SATISFIED", "VIOLATED", "UNEVALUABLE"}
 
 
