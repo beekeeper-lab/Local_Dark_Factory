@@ -40,12 +40,20 @@ def _event() -> tuple[Any, dict[str, str]]:
     return Event(id="ev-audit", name="Audit", tables=tables, guests=guests, rules=[]), {"g1": "t1"}
 
 
+class _Bundle:
+    def __init__(self, mod: Any) -> None:
+        self.mod = mod
+
+    def write(self, csv_path: Path, audit: Path) -> Any:
+        event, chart = _event()
+        return self.mod.write(
+            csv_path, audit, event=event, assignments=chart,
+            include_private=("private_note",), actor="organizer@example.com",
+        )
+
+
 def _export() -> Any:
-    mod = importlib.import_module("seating_planner.export.csv_export")
-    event, chart = _event()
-    return mod.guest_to_table_export(
-        event, chart, include_private=("locked_to_table",), actor="organizer@example.com"
-    )
+    return _Bundle(importlib.import_module("seating_planner.export"))
 
 
 def test_unwritable_audit_path_leaves_no_private_csv(tmp_path: Path) -> None:

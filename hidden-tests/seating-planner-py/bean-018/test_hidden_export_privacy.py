@@ -143,7 +143,7 @@ def _event() -> tuple[Any, dict[str, str], list[str]]:
         have = {f.name for f in dataclasses.fields(cls)}
         return next(n for n in names if n in have)
 
-    st, hh = _f(Guest, "status", "rsvp_status"), _f(Guest, "household_id", "household")
+    st, hh = _f(Guest, "status", "rsvp_status", "rsvp"), _f(Guest, "household_id", "household")
     rk, rg = _f(Rule, "rule_type", "kind"), _f(Rule, "guest_ids", "guests")
 
     @dataclass
@@ -167,7 +167,7 @@ def _event() -> tuple[Any, dict[str, str], list[str]]:
     rules = [
         ExplainedRule(id=f"apart-{RULE_TOKEN}", hardness=Hardness.HARD, weight=None,
                       explanation=f"override: {RULE_TOKEN} they fought",
-                      **{rk: RuleType.DIFFERENT_TABLE, rg: ("g-1", "g-2")}),
+                      **{rk: RuleType.DIFFERENT_TABLE, rg: ["g-1", "g-2"]}),
     ]
     event = Event(id="ev-018", name="Privacy", tables=tables, guests=guests, rules=rules)
     chart = {"g-1": "t-1", "g-2": "t-2", "g-3": "t-1"}
