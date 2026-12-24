@@ -62,10 +62,15 @@ def _event(caps: dict[str, int], guests: list[str], rules: list[tuple[str, str, 
         tables=[Table(id=t, name=t, capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i))) for i, (t, c) in enumerate(caps.items())],
         guests=[Guest(id=g, name=g, **{g_status: RsvpStatus.CONFIRMED}) for g in guests],
         groups=[],
-        rules=[Rule(id=rid, hardness=hard[h], weight=w, **{r_kind: kinds[k], r_guests: gids}) for rid, k, h, w, gids in rules],
+        rules=[Rule(id=rid, hardness=hard[h], weight=w, **{r_kind: kinds[k], r_guests: list(gids)}) for rid, k, h, w, gids in rules],
     )
     for g, t in (locks or {}).items():
-        ev.lock_guest(g, t)
+        if hasattr(ev, "lock_guest"):
+            ev.lock_guest(g, t)
+        else:
+            from seating_planner.domain import Lock
+
+            ev.locks.append(Lock(g, t))
     return ev
 
 
@@ -81,7 +86,9 @@ def _solve(ev: Any, current: dict[str, str], **kw: Any) -> Any:
     out: dict[str, Any] = {}
     for k, v in args.items():
         name = k if k in params else aliases.get(k, k)
-        if name == "unlocked_guest_ids" and v is not None:
+        if k == "unlocked" and "unlocked_guests" in params:
+            name = "unlocked_guests"
+        if name in ("unlocked_guest_ids", "unlocked_guests") and v is not None:
             v = frozenset(v)
         if name == "seed" and name not in params and "config" in params:
             out["config"] = solver.SolverConfig(seed=v)
@@ -107,17 +114,27 @@ def test_a_lock_without_an_unlock_still_holds() -> None:
     assert _solve(ev, current).assignments["g-2"] == "t-2"
 
 
+def _report_of(result: Any) -> Any:
+    """`infeasibility_report` in the original build, `infeasibility` here."""
+    return getattr(result, "infeasibility_report", None) or getattr(result, "infeasibility", None)
+
+
+def _named(report: Any) -> tuple[str, ...]:
+    ids = getattr(report, "conflict_rule_ids", None)
+    return tuple(report.conflicting_rule_ids if ids is None else ids)
+
+
 def _named_rules_each_explain_it(caps: dict[str, int], guests: list[str], rules: list[Any], current: dict[str, str]) -> Any:
     result = _solve(_event(caps, guests, rules), current)
     assert result.status == "infeasible"
-    report = result.infeasibility_report
+    report = _report_of(result)
     assert report is not None
-    for rid in report.conflict_rule_ids:
+    for rid in _named(report):
         without = [r for r in rules if r[0] != rid]
         again = _solve(_event(caps, guests, without), current)
         assert again.status == "feasible", (
             f"the report blames {rid!r}, but removing it alone leaves the event unsolvable "
-            f"with the chart in place: {list(report.conflict_rule_ids)}"
+            f"with the chart in place: {list(_named(report))}"
         )
     return report
 
@@ -130,14 +147,14 @@ def test_no_seat_blames_only_rules_that_explain_it() -> None:
              ("r-unrelated", "diff", "hard", None, ("g-0", "g-1"))]
     current = {"g-0": "t-1", "g-2": "t-1", "g-1": "t-2"}
     report = _named_rules_each_explain_it({"t-1": 2, "t-2": 2}, ["g-0", "g-1", "g-2", "g-3"], rules, current)
-    assert "r-unrelated" not in report.conflict_rule_ids
+    assert "r-unrelated" not in _named(report)
 
 
 def test_no_seat_at_all_recommends_capacity_and_blames_no_rule() -> None:
     rules = [("r-apart", "diff", "hard", None, ("g-0", "g-1"))]
     current = {"g-0": "t-1", "g-1": "t-2"}
     report = _named_rules_each_explain_it({"t-1": 1, "t-2": 1}, ["g-0", "g-1", "g-2"], rules, current)
-    assert report.conflict_rule_ids == () or list(report.conflict_rule_ids) == []
+    assert _named(report) == ()
     kinds = {r.kind for r in report.recommendations}
     assert kinds & {"add_capacity", "add_table"}, f"a full room needs capacity: {kinds}"
 
@@ -151,14 +168,24 @@ def _rec_text(rec: Any) -> str:
 
 
 def _lock_advice(report: Any, guest: str) -> list[Any]:
-    from seating_planner.solver import report as _report
+    import importlib
+
+    try:
+        _report = importlib.import_module("seating_planner.solver.report")
+    except ImportError:  # this build keeps the kinds in solver.infeasibility
+        _report = importlib.import_module("seating_planner.solver.infeasibility")
 
     kind_unlock = getattr(_report, "KIND_UNLOCK", "unlock")
     return [r for r in report.recommendations if r.kind == kind_unlock and guest in _rec_text(r)]
 
 
 def _blames_rules(report: Any) -> bool:
-    from seating_planner.solver import report as _report
+    import importlib
+
+    try:
+        _report = importlib.import_module("seating_planner.solver.report")
+    except ImportError:  # this build keeps the kinds in solver.infeasibility
+        _report = importlib.import_module("seating_planner.solver.infeasibility")
 
     kind_change = getattr(_report, "KIND_CHANGE_HARD_RULE", "change_hard_rule")
     return any(r.kind == kind_change for r in report.recommendations)
@@ -168,10 +195,10 @@ def test_a_lock_that_leaves_a_new_guest_no_seat_is_named() -> None:
     # g-3 is new and locked to t-1, which the chart already fills; t-2 has a free seat.
     ev = _event({"t-1": 2, "t-2": 2}, ["g-0", "g-1", "g-2", "g-3"], [], locks={"g-3": "t-1"})
     result = _solve(ev, {"g-0": "t-1", "g-1": "t-1", "g-2": "t-2"})
-    report = result.infeasibility_report
+    report = _report_of(result)
     assert report is not None, "a guest locked to a full table cannot be seated"
     assert _lock_advice(report, "g-3"), f"unlocking g-3 is the remedy: {report.recommendations}"
-    assert not report.conflict_rule_ids, "the event has no hard rule to blame"
+    assert not _named(report), "the event has no hard rule to blame"
     assert not _blames_rules(report), f"no hard rule exists to review: {report.recommendations}"
 
 
@@ -179,8 +206,8 @@ def test_a_lock_that_contradicts_the_chart_is_named() -> None:
     # g-2 is locked to t-2, the chart seats g-2 at t-1, and g-2 is not unlocked.
     ev = _event({"t-1": 2, "t-2": 2}, ["g-0", "g-1", "g-2"], [], locks={"g-2": "t-2"})
     result = _solve(ev, {"g-0": "t-1", "g-2": "t-1"})
-    report = result.infeasibility_report
+    report = _report_of(result)
     assert report is not None, "a lock and a chart pin that disagree cannot both hold"
     assert _lock_advice(report, "g-2"), f"unlocking g-2 is the remedy: {report.recommendations}"
-    assert not report.conflict_rule_ids, "the event has no hard rule to blame"
+    assert not _named(report), "the event has no hard rule to blame"
     assert not _blames_rules(report), f"no hard rule exists to review: {report.recommendations}"
