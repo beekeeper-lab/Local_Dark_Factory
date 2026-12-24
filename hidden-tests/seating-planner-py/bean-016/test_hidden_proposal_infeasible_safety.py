@@ -92,7 +92,7 @@ def _make_event(**kwargs: Any) -> Any:
 def _guest(gid: str) -> Any:
     from seating_planner.domain import Guest, RsvpStatus
 
-    field = _first_field(Guest, ("status", "rsvp_status"))
+    field = _first_field(Guest, ("status", "rsvp_status", "rsvp"))
     return Guest(id=gid, name=gid.upper(), **{field: RsvpStatus.CONFIRMED})
 
 

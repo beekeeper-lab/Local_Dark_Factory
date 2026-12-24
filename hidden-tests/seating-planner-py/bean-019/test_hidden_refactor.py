@@ -176,7 +176,7 @@ def _entry() -> Any:
     solve_hard in the v2 rebuild."""
     from seating_planner import solver
 
-    for name in ("solve_event", "solve_hard"):
+    for name in ("solve_event", "solve_hard", "solve"):
         found = getattr(solver, name, None)
         if found is not None:
             return found

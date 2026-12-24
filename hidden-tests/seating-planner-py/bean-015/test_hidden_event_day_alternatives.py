@@ -79,7 +79,7 @@ def _event(caps: dict[str, int], guests: list[str], rules: list[tuple[str, str, 
     # Names differ between builds: RuleType/RuleKind, status/rsvp_status,
     # rule_type/kind, guest_ids/guests. Take whichever this build has.
     kind_enum = _first_attr(rules_mod, ("RuleType", "RuleKind"))
-    status_field = _first_field(Guest, ("status", "rsvp_status"))
+    status_field = _first_field(Guest, ("status", "rsvp_status", "rsvp"))
     rule_kind_field = _first_field(Rule, ("rule_type", "kind", "type"))
     rule_guests_field = _first_field(Rule, ("guest_ids", "guests"))
     kinds = {"same": kind_enum.SAME_TABLE, "diff": kind_enum.DIFFERENT_TABLE}
@@ -90,11 +90,16 @@ def _event(caps: dict[str, int], guests: list[str], rules: list[tuple[str, str, 
                 for i, (t, c) in enumerate(caps.items())],
         guests=[Guest(id=g, name=g, **{status_field: RsvpStatus.CONFIRMED}) for g in guests],
         groups=[],
-        rules=[Rule(id=rid, hardness=hard[h], weight=w, **{rule_kind_field: kinds[k], rule_guests_field: gids})
+        rules=[Rule(id=rid, hardness=hard[h], weight=w, **{rule_kind_field: kinds[k], rule_guests_field: list(gids)})
                for rid, k, h, w, gids in rules],
     )
     for g, t in (locks or {}).items():
-        ev.lock_guest(g, t)
+        if hasattr(ev, "lock_guest"):
+            ev.lock_guest(g, t)
+        else:
+            from seating_planner.domain import Lock
+
+            ev.locks.append(Lock(guest_id=g, table_id=t))
     return ev
 
 
@@ -132,7 +137,7 @@ def _solve(ev: Any, current: Mapping[str, str]) -> Any:
     from seating_planner import solver as solver_mod
 
     # The entry point and the baseline argument are named differently by build.
-    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard"))
+    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard", "solve"))
     params = inspect.signature(solve_fn).parameters
     baseline = "current" if "current" in params else "current_assignments"
     return solve_fn(ev, mode="event_day", **{baseline: current})
@@ -145,10 +150,10 @@ def _snapshot(ev: Any) -> tuple[Any, ...]:
 
     return (
         [(t.id, t.name, t.capacity, t.shape, tuple(t.position)) for t in ev.tables],
-        [(g.id, g.name, str(getattr(g, "status", None) or getattr(g, "rsvp_status", None))) for g in ev.guests],
+        [(g.id, g.name, str(getattr(g, "status", None) or getattr(g, "rsvp_status", None) or getattr(g, "rsvp", None))) for g in ev.guests],
         [repr(g) for g in ev.groups],
         [rule(r) for r in ev.rules],
-        sorted(dict(ev.locks).items()) if hasattr(ev, "locks")
+        sorted((x.guest_id, x.table_id) if hasattr(x, "guest_id") else tuple(x) for x in (ev.locks.items() if isinstance(ev.locks, Mapping) else ev.locks)) if hasattr(ev, "locks")
         else sorted((g.id, g.locked_to_table) for g in ev.guests),
     )
 
@@ -159,7 +164,7 @@ def test_no_seat_leaves_the_new_guest_out_and_nobody_moves(shape: str) -> None:
     result = _solve(ev, current)
     assignments = dict(result.to_dict()["assignments"])
     assert NEW not in assignments, f"{shape}: the new guest was seated although no valid seat exists"
-    assert result.unassigned_count >= 1, f"{shape}: the new guest must be counted as unassigned"
+    assert getattr(result, "unassigned_count", getattr(result, "unassigned", None)) >= 1, f"{shape}: the new guest must be counted as unassigned"
     if assignments:
         # A chart came back: it must be the chart that was already there, whole.
         assert assignments == current, (

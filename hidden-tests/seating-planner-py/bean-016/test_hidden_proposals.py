@@ -107,7 +107,7 @@ def _make_event(**kwargs: Any) -> Any:
 def _guest(gid: str) -> Any:
     from seating_planner.domain import Guest, RsvpStatus
 
-    field = _first_field(Guest, ("status", "rsvp_status"))
+    field = _first_field(Guest, ("status", "rsvp_status", "rsvp"))
     return Guest(id=gid, name=gid.upper(), **{field: RsvpStatus.CONFIRMED})
 
 
@@ -124,7 +124,7 @@ def _event() -> Any:
     from seating_planner.rules import Hardness, Rule
 
     kind_enum = _first_attr(rules_mod, ("RuleType", "RuleKind"))
-    status_field = _first_field(Guest, ("status", "rsvp_status"))
+    status_field = _first_field(Guest, ("status", "rsvp_status", "rsvp"))
     kind_field = _first_field(Rule, ("rule_type", "kind", "type"))
     guests_field = _first_field(Rule, ("guest_ids", "guests"))
     return Event(
@@ -181,7 +181,7 @@ def test_solving_in_any_mode_leaves_the_saved_database_untouched(tmp_path: Path)
 
     from seating_planner import solver as solver_mod
 
-    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard"))
+    solve_fn = _first_attr(solver_mod, ("solve_event", "solve_hard", "solve"))
     params = inspect.signature(solve_fn).parameters
     baseline_arg = "current" if "current" in params else "current_assignments"
     limit_arg = "movement_limit" if "movement_limit" in params else "move_limit"
