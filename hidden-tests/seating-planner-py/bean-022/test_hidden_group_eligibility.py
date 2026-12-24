@@ -42,18 +42,23 @@ def _event(statuses: list[str], capacity: int) -> Any:
         else:
             guests.append(Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus[s.upper()]}))
     tables = [Table(id="t1", name="T1", capacity=capacity, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))]
-    group = Group(id="fam", name="Family", member_ids=tuple(g.id for g in guests))
+    members = "member_ids" if "member_ids" in {f.name for f in dataclasses.fields(Group)} else "guest_ids"
+    group = Group(id="fam", name="Family", **{members: [g.id for g in guests]})
     kw: dict[str, Any] = {("rule_type" if "rule_type" in rnames else "kind"): RuleType.SAME_TABLE}
     if "group_ids" in rnames:
         kw["group_ids"] = ("fam",)
-    else:
+    elif "group_id" in rnames:
         kw["group_id"] = "fam"
+    else:
+        kw["group"] = "fam"
     rule = Rule(id="keep", hardness=Hardness.HARD, weight=None, **kw)
     return Event(id="e", name="E", tables=tables, guests=guests, groups=[group], rules=[rule])
 
 
 def _group_findings(event: Any) -> list[str]:
-    from seating_planner.feasibility import run_preflight
+    from seating_planner import feasibility
+
+    run_preflight = getattr(feasibility, "run_preflight", None) or feasibility.check
 
     return [f.message for f in run_preflight(event) if "fam" in f.message]
 
