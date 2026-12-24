@@ -43,7 +43,7 @@ def solve_event(event: Any, **kw: Any) -> Any:
     fn = getattr(solver, "solve_event", None)
     if fn is not None:
         return fn(event, **kw)
-    fn = solver.solve_hard
+    fn = getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit"}
     cfg_aliases = {"num_search_workers": "num_workers"}
@@ -54,7 +54,9 @@ def solve_event(event: Any, **kw: Any) -> Any:
             cfg[k] = v
         else:
             out[k if k in params else aliases.get(k, k)] = v
-    if cfg:
+    if cfg and "config" not in params:
+        out.update(cfg)
+    elif cfg:
         import dataclasses
 
         names = {f.name for f in dataclasses.fields(solver.SolverConfig)}
