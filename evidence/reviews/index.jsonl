@@ -73,3 +73,4 @@
 {"run_id":"bean-012-20261223T175058Z","repo":"seating-planner-py-v3","verdict":"merge","source":"evidence/reviews/bean-012-20261223T175058Z.md"}
 {"run_id":"bean-013-20261223T205615Z","repo":"seating-planner-py-v3","verdict":"do-not-merge","defect_class":"requirement-misread","defect":"new guest with no current table counted as a table change; fixed by operator commit, then merged","source":"evidence/reviews/bean-013-20261223T205615Z.md"}
 {"run_id":"bean-014-20261223T234516Z","repo":"seating-planner-py-v3","verdict":"merge","source":"evidence/reviews/bean-014-20261223T234516Z.md"}
+{"run_id":"bean-015-20261224T011227Z","repo":"seating-planner-py-v3","verdict":"do-not-merge","defect_class":"edge-case","defect":"stale or removed-table chart rows miscounted and crash at 60 tables; four defects fixed by operator commits, then merged","source":"evidence/reviews/bean-015-20261224T011227Z.md"}
