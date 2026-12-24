@@ -48,7 +48,7 @@ class _Bundle:
         event, chart = _event()
         return self.mod.write(
             csv_path, audit, event=event, assignments=chart,
-            include_private=("private_note",), actor="organizer@example.com",
+            include_private=("private_note",), actor="organizer@example.com", confirmed=True,
         )
 
 
