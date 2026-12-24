@@ -75,7 +75,7 @@ def _rule(rid: str, kind: str, hardness: str, weight: int | None, guests: tuple[
     hard = Hardness.HARD if hardness == "hard" else Hardness.SOFT
     kw: dict[str, Any] = {
         ("rule_type" if "rule_type" in names else "kind"): rule_type,
-        ("guest_ids" if "guest_ids" in names else "guests"): guests,
+        ("guest_ids" if "guest_ids" in names else "guests"): list(guests),
     }
     return Rule(id=rid, hardness=hard, weight=weight, **kw)
 
@@ -85,7 +85,7 @@ def _event(caps: list[int], n_guests: int, rules: list[Any]) -> Any:
 
     from seating_planner.domain import Event, Guest, RsvpStatus, Table
 
-    status_field = "status" if "status" in {f.name for f in dataclasses.fields(Guest)} else "rsvp_status"
+    status_field = next(n for n in ("status", "rsvp_status", "rsvp") if n in {f.name for f in dataclasses.fields(Guest)})
     return Event(
         id="e",
         name="E",
@@ -112,7 +112,7 @@ def _solve(event: Any, mode: str = "planning") -> Any:
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit"}
     kw = {(k if k in params else aliases.get(k, k)): v for k, v in MODES[mode].items()}
