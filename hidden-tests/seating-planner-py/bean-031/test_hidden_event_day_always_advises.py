@@ -28,7 +28,7 @@ def _event(caps: dict[str, int], guests: list[str], locks: dict[str, str] | None
     confirmed = RsvpStatus["CONFIRMED"]
     ev = Event(
         id="e", name="E",
-        tables=[Table(id=t, name=t, capacity=c, shape="round", position=(0.0, float(i))) for i, (t, c) in enumerate(caps.items())],
+        tables=[Table(id=t, name=t, capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i))) for i, (t, c) in enumerate(caps.items())],
         guests=[Guest(id=g, name=g, **{g_status: confirmed}) for g in guests],
         groups=[],
         rules=[],

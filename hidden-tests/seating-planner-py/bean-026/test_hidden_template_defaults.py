@@ -140,7 +140,7 @@ def _event(rules: list[Any], tables: list[int], members: dict[str, tuple[str, ..
         id="wedding",
         name="Wedding",
         tables=[
-            Table(id=f"t-{i}", name=f"Table {i}", capacity=cap, shape="round", position=(float(i), 0.0))
+            Table(id=f"t-{i}", name=f"Table {i}", capacity=cap, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(float(i), 0.0))
             for i, cap in enumerate(tables)
         ],
         guests=[Guest(id=g, name=g, **{status_field: RsvpStatus["CONFIRMED"]}) for g in guest_ids],

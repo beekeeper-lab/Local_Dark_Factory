@@ -59,7 +59,7 @@ def _event(caps: dict[str, int], guests: list[str], rules: list[tuple[str, str, 
     hard = {"hard": Hardness.HARD, "soft": Hardness.SOFT}
     ev = Event(
         id="e", name="E",
-        tables=[Table(id=t, name=t, capacity=c, shape="round", position=(0.0, float(i))) for i, (t, c) in enumerate(caps.items())],
+        tables=[Table(id=t, name=t, capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i))) for i, (t, c) in enumerate(caps.items())],
         guests=[Guest(id=g, name=g, **{g_status: RsvpStatus.CONFIRMED}) for g in guests],
         groups=[],
         rules=[Rule(id=rid, hardness=hard[h], weight=w, **{r_kind: kinds[k], r_guests: gids}) for rid, k, h, w, gids in rules],

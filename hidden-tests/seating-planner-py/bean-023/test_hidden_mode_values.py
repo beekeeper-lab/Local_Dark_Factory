@@ -42,7 +42,7 @@ def _event() -> Any:
     rnames = {f.name for f in dataclasses.fields(Rule)}
     g_status = "status" if "status" in gnames else "rsvp_status"
 
-    tables = [Table(id=f"t{i}", name=f"T{i}", capacity=2, shape="round", position=(0.0, float(i))) for i in range(2)]
+    tables = [Table(id=f"t{i}", name=f"T{i}", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i))) for i in range(2)]
     guests = [Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus["CONFIRMED"]}) for i in range(4)]
     # A strong reason to move g0 next to g2, which a movement limit of 0 forbids.
     rule = Rule(

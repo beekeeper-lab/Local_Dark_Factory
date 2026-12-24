@@ -41,7 +41,7 @@ def _event(statuses: list[str], capacity: int) -> Any:
             guests.append(Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus.PENDING, g_reserved: True}))
         else:
             guests.append(Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus[s.upper()]}))
-    tables = [Table(id="t1", name="T1", capacity=capacity, shape="round", position=(0.0, 0.0))]
+    tables = [Table(id="t1", name="T1", capacity=capacity, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))]
     group = Group(id="fam", name="Family", member_ids=tuple(g.id for g in guests))
     kw: dict[str, Any] = {("rule_type" if "rule_type" in rnames else "kind"): RuleType.SAME_TABLE}
     if "group_ids" in rnames:

@@ -89,7 +89,7 @@ def _event(caps: list[int], n_guests: int, rules: list[Any]) -> Any:
     return Event(
         id="e",
         name="E",
-        tables=[Table(id=f"t{i}", name=f"T{i}", capacity=c, shape="round", position=(0.0, float(i)))
+        tables=[Table(id=f"t{i}", name=f"T{i}", capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
                 for i, c in enumerate(caps)],
         guests=[Guest(id=f"g{i}", name=f"G{i}", **{status_field: RsvpStatus.CONFIRMED}) for i in range(n_guests)],
         groups=[],

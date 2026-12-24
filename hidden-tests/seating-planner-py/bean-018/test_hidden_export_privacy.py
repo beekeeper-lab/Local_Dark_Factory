@@ -161,8 +161,8 @@ def _event() -> tuple[Any, dict[str, str], list[str]]:
         NosyGuest(id="g-3", name="Cy Dorn", whispered_aside=note, **{st: RsvpStatus.CONFIRMED}),
     ]
     tables = [
-        Table(id="t-1", name="Oak", capacity=4, shape="round", position=(0.0, 0.0)),
-        Table(id="t-2", name="Elm", capacity=4, shape="round", position=(1.0, 0.0)),
+        Table(id="t-1", name="Oak", capacity=4, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+        Table(id="t-2", name="Elm", capacity=4, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(1.0, 0.0)),
     ]
     rules = [
         ExplainedRule(id=f"apart-{RULE_TOKEN}", hardness=Hardness.HARD, weight=None,

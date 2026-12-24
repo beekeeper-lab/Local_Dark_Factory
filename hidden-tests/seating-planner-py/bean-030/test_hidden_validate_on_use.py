@@ -85,7 +85,7 @@ def _load(repo: Any, event_id: str) -> Any:
 def _table(tid: str, capacity: int = 4) -> Any:
     from seating_planner.domain import Table
 
-    return Table(id=tid, name=tid, capacity=capacity, shape="round", position=(0.0, 0.0))
+    return Table(id=tid, name=tid, capacity=capacity, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))
 
 
 def _guest(gid: str, status: str = "confirmed") -> Any:

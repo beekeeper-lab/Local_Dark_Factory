@@ -61,7 +61,7 @@ def _solve(event: Any) -> dict[str, str]:
 def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int, tuple[str, ...]]]) -> Any:
     Event, Guest, RsvpStatus, Table, Hardness, Rule, RuleType, _ = _api()
     tables = [
-        Table(id=f"t{i}", name=f"T{i}", capacity=c, shape="round", position=(0.0, float(i)))
+        Table(id=f"t{i}", name=f"T{i}", capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
         for i, c in enumerate(capacities)
     ]
     import dataclasses

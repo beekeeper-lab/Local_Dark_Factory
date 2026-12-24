@@ -81,7 +81,9 @@ def _event(*, locks: Any = None, guests: Any = (), **kw: Any) -> Any:
 
 def _locks_of(event: Any) -> dict:
     if _has_event_locks():
-        return dict(event.locks)
+        if isinstance(event.locks, dict):
+            return dict(event.locks)
+        return {x.guest_id: x.table_id for x in event.locks}
     return {g.id: g.locked_to_table for g in event.guests if g.locked_to_table}
 
 
@@ -143,9 +145,9 @@ def test_a_keep_set_cause_is_never_named_through_a_partner_that_already_fails_al
     # one, alone or together, fits trivially once r-big is out of the way.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(6)],
         groups=[],
         rules=[
@@ -176,9 +178,9 @@ def test_dropping_only_r_big_restores_feasibility() -> None:
 
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(6)],
         groups=[],
         rules=[
@@ -202,8 +204,8 @@ def test_a_lock_is_not_named_when_the_shortfall_alone_already_cures_it() -> None
     # lock should be probed for removal or named.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[],
         rules=[],
@@ -230,8 +232,8 @@ def test_releasing_the_lock_alone_does_not_help() -> None:
 
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[], rules=[], locks={},
     )
@@ -287,9 +289,9 @@ def test_a_bystander_is_never_named_when_the_shortfall_needs_slack_the_keep_set_
     # locked. Only r-a and r-b may be named; r-ok and the lock must not be.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(7)],
         groups=[],
         rules=[
@@ -328,9 +330,9 @@ def test_a_bystander_is_never_named_when_keeping_nothing_is_already_infeasible()
 
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(6)],
         groups=[],
         rules=[
@@ -373,8 +375,8 @@ def test_a_plain_shortage_is_never_blamed_on_the_movement_limit() -> None:
     # there is nowhere to put the fifth guest.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[], rules=[], locks={},
     )
@@ -403,8 +405,8 @@ def test_raising_the_movement_limit_alone_does_not_help_the_plain_shortage() -> 
 
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[], rules=[], locks={},
     )
@@ -432,9 +434,9 @@ def test_a_rule_contradiction_is_still_named_when_the_chart_alone_is_also_infeas
     # two OTHER guests) is a second, independent cause that must still surface.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(6)],
         groups=[],
         rules=[
@@ -497,7 +499,7 @@ def test_a_timed_out_keep_set_probe_never_gets_named() -> None:
     n_tables = 30
     n_guests = n_tables * 5
     tables = [
-        Table(id=f"t{i + 1}", name=f"t{i + 1}", capacity=5, shape="round", position=(0.0, float(i)))
+        Table(id=f"t{i + 1}", name=f"t{i + 1}", capacity=5, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
         for i in range(n_tables)
     ]
     guests = [_guest(f"g{i}") for i in range(n_guests)]
@@ -549,8 +551,8 @@ def test_a_rule_is_still_named_when_only_relaxing_the_limit_would_cure_the_short
     # on 2 seats, shortfall 1). movement_limit=0 freezes every guest in place.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=1, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=1, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=1, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=1, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest("g0"),
                 _guest("g1"),
                 _guest("g2")],
@@ -627,7 +629,7 @@ def test_the_diagnosis_honours_a_tight_requested_time_budget() -> None:
     n_tables = 30
     n_guests = n_tables * 5
     tables = [
-        Table(id=f"t{i + 1}", name=f"t{i + 1}", capacity=5, shape="round", position=(0.0, float(i)))
+        Table(id=f"t{i + 1}", name=f"t{i + 1}", capacity=5, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
         for i in range(n_tables)
     ]
     guests = [_guest(f"g{i}") for i in range(n_guests)]
@@ -678,9 +680,9 @@ def test_a_plain_shortage_curable_only_by_relaxing_the_limit_still_names_it() ->
     # too -- only both together restore feasibility.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=2, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(7)],
         groups=[], rules=[], locks={},
     )

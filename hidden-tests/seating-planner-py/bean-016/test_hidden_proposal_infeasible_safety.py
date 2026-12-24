@@ -76,7 +76,9 @@ def _load_event(repo: Any, event_id: str) -> Any:
 
 def _locks(event: Any) -> dict[str, str]:
     if hasattr(event, "locks"):
-        return dict(event.locks)
+        if isinstance(event.locks, dict):
+            return dict(event.locks)
+        return {x.guest_id: x.table_id for x in event.locks}
     return {g.id: g.locked_to_table for g in event.guests if getattr(g, "locked_to_table", None)}
 
 
@@ -104,14 +106,21 @@ def _accept_and_optimize() -> tuple[Any, Any]:
         from seating_planner.solver import proposals as pm
 
         def accept(repo: Any, proposal: Any, actor: str) -> None:
-            repo.accept(proposal, actor)
+            if hasattr(repo, "accept"):
+                repo.accept(proposal, actor)
+            else:  # this build keys the chart by event id
+                repo.accept_proposal(last_event[0], proposal, actor=actor)
 
         opt = pm.optimize
+
+    last_event: list[str] = []
 
     def optimize(event: Any, saved: Any, mode: str, time_limit_s: float, seed: int) -> Any:
         params = inspect.signature(opt).parameters
         kwargs: dict[str, Any] = {"mode": mode}
-        kwargs["saved" if "saved" in params else "saved_chart"] = saved
+        last_event[:] = [event.id]
+        name = next((n for n in ("saved", "current_chart") if n in params), "saved_chart")
+        kwargs[name] = saved
         if "time_limit_s" in params:
             kwargs.update(time_limit_s=time_limit_s, seed=seed)
         elif "config" in params:
@@ -129,7 +138,7 @@ def _infeasible_event() -> Any:
     return _make_event(
         id="e1",
         name="Test Event",
-        tables=[Table(id="t1", name="T1", capacity=1, shape="round", position=(0.0, 0.0))],
+        tables=[Table(id="t1", name="T1", capacity=1, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))],
         guests=[
             _guest("g1"),
             _guest("g2"),
@@ -146,7 +155,7 @@ def _feasible_event() -> Any:
     return _make_event(
         id="e2",
         name="Test Event 2",
-        tables=[Table(id="t1", name="T1", capacity=2, shape="round", position=(0.0, 0.0))],
+        tables=[Table(id="t1", name="T1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))],
         guests=[
             _guest("g1"),
             _guest("g2"),

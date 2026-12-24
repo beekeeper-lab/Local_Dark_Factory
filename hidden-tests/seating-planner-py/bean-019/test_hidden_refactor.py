@@ -209,7 +209,7 @@ def _event(case: dict[str, Any]) -> Any:
         id="e",
         name="E",
         tables=[
-            Table(id=t, name=t, capacity=c, shape="round", position=(0.0, float(i)))
+            Table(id=t, name=t, capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
             for i, (t, c) in enumerate(case["tables"])
         ],
         guests=guests,

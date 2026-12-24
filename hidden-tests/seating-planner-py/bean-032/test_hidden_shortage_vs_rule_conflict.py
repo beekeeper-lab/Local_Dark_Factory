@@ -77,7 +77,9 @@ def _event(*, locks: Any = None, guests: Any = (), **kw: Any) -> Any:
 
 def _locks_of(event: Any) -> dict:
     if _has_event_locks():
-        return dict(event.locks)
+        if isinstance(event.locks, dict):
+            return dict(event.locks)
+        return {x.guest_id: x.table_id for x in event.locks}
     return {g.id: g.locked_to_table for g in event.guests if g.locked_to_table}
 
 
@@ -131,8 +133,8 @@ def _report(mode: str = "planning") -> Any:
     # conflicts with anything, whether or not the shortage is also present.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[],
         rules=[_rule("r-ok", "SAME_TABLE", ("g0", "g1"))],
@@ -161,8 +163,8 @@ def test_dropping_the_harmless_rule_alone_does_not_help() -> None:
 
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[], rules=[],
     )
@@ -185,8 +187,8 @@ def test_a_group_rule_naming_depends_on_where_the_seat_goes_not_which_table() ->
     # kept, so neither rule may be named.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=3, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=1, shape="round", position=(0.0, 1.0))],
+        tables=[Table(id="t1", name="t1", capacity=3, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=1, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))],
         guests=[_guest(f"g{i}") for i in range(5)],
         groups=[],
         rules=[
@@ -253,9 +255,9 @@ def test_the_shortfall_cure_is_checked_against_one_real_placement_of_it() -> Non
     # so the shortfall alone cannot cure this and a rule must be named.
     ev = _event(
         id="e", name="e",
-        tables=[Table(id="t1", name="t1", capacity=2, shape="round", position=(0.0, 0.0)),
-                Table(id="t2", name="t2", capacity=2, shape="round", position=(0.0, 1.0)),
-                Table(id="t3", name="t3", capacity=1, shape="round", position=(0.0, 2.0))],
+        tables=[Table(id="t1", name="t1", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
+                Table(id="t2", name="t2", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0)),
+                Table(id="t3", name="t3", capacity=1, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 2.0))],
         guests=[_guest(f"g{i}") for i in range(6)],
         groups=[],
         rules=[

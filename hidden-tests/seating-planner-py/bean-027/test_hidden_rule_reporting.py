@@ -74,7 +74,7 @@ def _event(rules: list[Any], *, caps: tuple[int, ...] = (2, 2), groups: dict[str
     ]
     return Event(
         id="e", name="E",
-        tables=[Table(id=f"t-{i}", name=f"t-{i}", capacity=c, shape="round", position=(0.0, float(i)))
+        tables=[Table(id=f"t-{i}", name=f"t-{i}", capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
                 for i, c in enumerate(caps, start=1)],
         guests=guests,
         groups=[Group(id=gid, name=gid, member_ids=m) for gid, m in (groups or {}).items()],

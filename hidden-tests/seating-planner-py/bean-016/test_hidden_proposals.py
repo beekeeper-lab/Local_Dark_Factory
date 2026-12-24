@@ -91,7 +91,9 @@ def _load_event(repo: Any, event_id: str) -> Any:
 
 def _locks(event: Any) -> dict[str, str]:
     if hasattr(event, "locks"):
-        return dict(event.locks)
+        if isinstance(event.locks, dict):
+            return dict(event.locks)
+        return {x.guest_id: x.table_id for x in event.locks}
     return {g.id: g.locked_to_table for g in event.guests if getattr(g, "locked_to_table", None)}
 
 
@@ -129,12 +131,12 @@ def _event() -> Any:
     guests_field = _first_field(Rule, ("guest_ids", "guests"))
     return Event(
         id="e", name="E",
-        tables=[Table(id=t, name=t, capacity=3, shape="round", position=(0.0, float(i)))
+        tables=[Table(id=t, name=t, capacity=3, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
                 for i, t in enumerate(["t-1", "t-2"])],
         guests=[Guest(id=f"g-{i}", name=f"g-{i}", **{status_field: RsvpStatus.CONFIRMED}) for i in range(5)],
         groups=[],
         rules=[Rule(id="r-with", hardness=Hardness.SOFT, weight=7,
-                    **{kind_field: kind_enum.SAME_TABLE, guests_field: ("g-0", "g-3")})],
+                    **{kind_field: kind_enum.SAME_TABLE, guests_field: ["g-0", "g-3"]})],
     )
 
 
@@ -148,7 +150,7 @@ def test_the_store_has_somewhere_to_keep_the_chart(tmp_path: Path) -> None:
 
     # Up-front schema: open a fresh database and read what it holds.
     repo = Repository(tmp_path / "fresh.db")
-    repo.close()
+    getattr(repo, "close", lambda: None)()
     conn = sqlite3.connect(str(tmp_path / "fresh.db"))
     try:
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
@@ -190,7 +192,7 @@ def test_solving_in_any_mode_leaves_the_saved_database_untouched(tmp_path: Path)
     db = tmp_path / "saved.db"
     repo = Repository(db)
     _save_event(repo, _event(), "organizer")
-    repo.close()
+    getattr(repo, "close", lambda: None)()
     before = _fingerprint(tmp_path)
 
     repo = Repository(db)
@@ -203,7 +205,7 @@ def test_solving_in_any_mode_leaves_the_saved_database_untouched(tmp_path: Path)
     solve_fn(event, mode="event_day", **{baseline_arg: {g: t for g, t in chart.items() if g != "g-4"}})
     assert repr((event.tables, event.guests, event.groups, [r.to_dict() for r in event.rules],
                  _locks(event))) == snapshot, "optimizing changed the event it was given"
-    repo.close()
+    getattr(repo, "close", lambda: None)()
 
     assert _fingerprint(tmp_path) == before, (
         "optimizing wrote to the saved database; a result is a proposal until it is accepted"

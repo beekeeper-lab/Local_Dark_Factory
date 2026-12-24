@@ -36,7 +36,7 @@ def _event() -> tuple[Any, dict[str, str]]:
     have = {f.name for f in dataclasses.fields(Guest)}
     st = next(n for n in ("status", "rsvp_status", "rsvp") if n in have)
     guests = [Guest(id="g1", name="Ada Quill", **{st: RsvpStatus.CONFIRMED})]
-    tables = [Table(id="t1", name="Oak", capacity=4, shape="round", position=(0.0, 0.0))]
+    tables = [Table(id="t1", name="Oak", capacity=4, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))]
     return Event(id="ev-audit", name="Audit", tables=tables, guests=guests, rules=[]), {"g1": "t1"}
 
 

@@ -184,7 +184,7 @@ def _event() -> Any:
     household_field = "household_id" if "household_id" in names else "household"
     return Event(
         id="ev-017", name="Import",
-        tables=[Table(id="t-1", name="One", capacity=4, shape="round", position=(0.0, 0.0))],
+        tables=[Table(id="t-1", name="One", capacity=4, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0))],
         guests=[
             Guest(id="g-ada", name="Ada Quill", **{status_field: RsvpStatus.CONFIRMED, household_field: "h-1"}),
             Guest(id="g-bo", name="Bo Brandt", **{status_field: RsvpStatus.PENDING, household_field: "h-2"}),
@@ -275,7 +275,7 @@ def test_a_preview_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         repo = Repository(db)
         event = _event()
         _save_event(repo, _event(), "setup")
-        repo.close()
+        getattr(repo, "close", lambda: None)()
         before_db = _digest(db)
         before_files = sorted(p.name for p in tmp_path.iterdir())
         repo = Repository(db)
@@ -287,12 +287,12 @@ def test_a_preview_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         if owner is not None:
             ctor = _fill(owner, ctx)
             if ctor is None:
-                repo.close()
+                getattr(repo, "close", lambda: None)()
                 continue
             try:
                 target = getattr(owner(**ctor[0]), fn)
             except Exception:  # noqa: BLE001
-                repo.close()
+                getattr(repo, "close", lambda: None)()
                 continue
         attempts = _fill(target, ctx)
         ran = False
@@ -304,7 +304,7 @@ def test_a_preview_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
             ran = True
             break
         audit_after = _audit_len(repo)
-        repo.close()
+        getattr(repo, "close", lambda: None)()
         if not ran:
             continue
         driven.append(label)

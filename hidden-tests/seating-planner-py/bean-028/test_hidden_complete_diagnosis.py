@@ -62,7 +62,7 @@ def _solve(spec: Spec, *, rules: set[str] | None = None, locks: set[str] | None 
     n = len(spec["guests"])
     event = Event(
         id="e", name="E",
-        tables=[Table(id=t, name=t, capacity=c if seats else n, shape="round", position=(0.0, float(i)))
+        tables=[Table(id=t, name=t, capacity=c if seats else n, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
                 for i, (t, c) in enumerate(spec["caps"].items())],
         guests=[Guest(id=g, name=g, status=RsvpStatus.CONFIRMED) for g in spec["guests"]],
         groups=[],
