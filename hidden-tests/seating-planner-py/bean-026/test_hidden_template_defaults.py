@@ -62,6 +62,23 @@ V2_OTHERS = {
 }
 
 
+# The seating-planner-py-v3 build's template, as its main shipped it.
+V3_OTHERS = {
+    "template-couples": ("same_table", 100, ("couples",)),
+    "template-households": ("same_table", 80, ("households",)),
+    "template-immediate_family": ("same_table", 80, ("immediate_family",)),
+    "template-wedding_party": ("same_table", 60, ("wedding_party",)),
+    "template-children": ("different_table", 30, ("children",)),
+    "template-vendors": ("different_table", 20, ("vendors",)),
+}
+
+
+def _is_v3() -> bool:
+    from seating_planner.rules import Rule
+
+    return "group" in {f.name for f in dataclasses.fields(Rule)}
+
+
 def _is_v2() -> bool:
     from seating_planner import rules
 
@@ -69,6 +86,8 @@ def _is_v2() -> bool:
 
 
 def _others() -> dict[str, tuple[str, int, tuple[str, ...]]]:
+    if _is_v3():
+        return V3_OTHERS
     return V2_OTHERS if _is_v2() else OTHERS
 
 
@@ -87,6 +106,8 @@ def _groups(rule: Any) -> tuple[str, ...]:
     """The rule's group binding: `group_ids` (tuple) or v2's single `group_id`."""
     if hasattr(rule, "group_ids"):
         return tuple(rule.group_ids)
+    if hasattr(rule, "group"):
+        return (rule.group,) if rule.group is not None else ()
     return (rule.group_id,) if rule.group_id is not None else ()
 
 
@@ -100,7 +121,7 @@ def _make_rule(*, id: str, kind: Any, hardness: Any, weight: Any, groups: tuple[
         kw["group_ids"] = groups
     else:
         assert len(groups) == 1, "v2 binds one group per rule"
-        kw["group_id"] = groups[0]
+        kw["group_id" if "group_id" in names else "group"] = groups[0]
     return Rule(id=id, hardness=hardness, weight=weight, **kw)
 
 
@@ -119,6 +140,13 @@ def _members_for(slug: str, members: dict[str, tuple[str, ...]]) -> tuple[str, .
         if key in members:
             return members[key]
     return ()
+
+
+def _members_field() -> str:
+    """`member_ids` in the original build, `guest_ids` in this one."""
+    from seating_planner.domain import Group
+
+    return "member_ids" if "member_ids" in {f.name for f in dataclasses.fields(Group)} else "guest_ids"
 
 
 def _template() -> list[Any]:
@@ -144,7 +172,10 @@ def _event(rules: list[Any], tables: list[int], members: dict[str, tuple[str, ..
             for i, cap in enumerate(tables)
         ],
         guests=[Guest(id=g, name=g, **{status_field: RsvpStatus["CONFIRMED"]}) for g in guest_ids],
-        groups=[Group(id=slug, name=name, member_ids=list(_members_for(slug, members))) for slug, name in _categories().items()],
+        groups=[
+            Group(id=slug, name=name, **{_members_field(): list(_members_for(slug, members))})
+            for slug, name in _categories().items()
+        ],
         rules=rules,
     )
 
@@ -258,8 +289,8 @@ def test_an_enabled_hard_min_distance_rule_is_still_refused() -> None:
     rules = _template()
     _by_id(rules)[ACCESSIBLE].enabled = True
     event = _event(rules, [8, 8, 8], _disjoint_members())
-    if _is_v2():
-        # v2: bean-020's ac7 keeps a hard min_distance rule behaving exactly as
+    if _is_v2() or _is_v3():
+        # this build and v2: bean-020's ac7 keeps a hard min_distance rule behaving exactly as
         # before that bean (it is not refused), so enabling it must not raise.
         _solve(event)
         return
