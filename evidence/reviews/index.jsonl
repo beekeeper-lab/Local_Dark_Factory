@@ -79,3 +79,4 @@
 {"run_id": "bean-018-20261224T094846Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "privacy", "defect": "private export warned after writing, could skip its audit record, blank rule definitions, formula injection", "source": "evidence/reviews/bean-018-20261224T094846Z.md"}
 {"run_id": "bean-019-20261224T120854Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "regression", "defect": "refactor left SolveResult type hints unresolvable", "source": "evidence/reviews/bean-019-20261224T120854Z.md"}
 {"run_id": "bean-020-20261224T144523Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-020-20261224T144523Z.md"}
+{"run_id": "bean-021-20261224T161809Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-021-20261224T161809Z.md"}
