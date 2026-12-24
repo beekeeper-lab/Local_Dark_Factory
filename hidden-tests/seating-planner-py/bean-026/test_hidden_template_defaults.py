@@ -134,7 +134,7 @@ def _by_id(rules: list[Any]) -> dict[str, Any]:
 def _event(rules: list[Any], tables: list[int], members: dict[str, tuple[str, ...]]) -> Any:
     from seating_planner.domain import Event, Group, Guest, RsvpStatus, Table
 
-    status_field = "status" if "status" in {f.name for f in dataclasses.fields(Guest)} else "rsvp_status"
+    status_field = next(n for n in ("status", "rsvp_status", "rsvp") if n in {f.name for f in dataclasses.fields(Guest)})
     guest_ids = sorted({g for ids in members.values() for g in ids} | {f"x-{i}" for i in range(3)})
     return Event(
         id="wedding",
@@ -152,7 +152,7 @@ def _event(rules: list[Any], tables: list[int], members: dict[str, tuple[str, ..
 def _solve(event: Any) -> Any:
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     if "mode" in inspect.signature(fn).parameters:
         return fn(event, mode="planning")
     return fn(event)

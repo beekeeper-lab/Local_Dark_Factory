@@ -24,7 +24,7 @@ def _event(caps: dict[str, int], guests: list[str], locks: dict[str, str] | None
 
     from seating_planner.domain import Event, Guest, RsvpStatus, Table
 
-    g_status = "status" if "status" in {f.name for f in dataclasses.fields(Guest)} else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in {f.name for f in dataclasses.fields(Guest)})
     confirmed = RsvpStatus["CONFIRMED"]
     ev = Event(
         id="e", name="E",
@@ -58,7 +58,7 @@ def _solve(ev: Any, current: dict[str, str], **kw: Any) -> Any:
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit", "unlocked": "unlocked_guest_ids"}
     args: dict[str, Any] = {"mode": "event_day", "current": current, **kw}

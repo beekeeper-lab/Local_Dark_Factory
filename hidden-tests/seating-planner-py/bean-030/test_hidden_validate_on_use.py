@@ -60,7 +60,7 @@ def _solve_event(ev: Any, *, time_limit_s: float | None = None, **kw: Any) -> An
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit"}
     args = {(k if k in params else aliases.get(k, k)): v for k, v in kw.items()}

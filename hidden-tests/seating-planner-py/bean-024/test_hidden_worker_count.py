@@ -27,7 +27,7 @@ def _event(capacity: int, n: int) -> Any:
     from seating_planner.domain import Event, Guest, RsvpStatus, Table
 
     gnames = {f.name for f in dataclasses.fields(Guest)}
-    g_status = "status" if "status" in gnames else "rsvp_status"  # rsvp_status in the v2 rebuild
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)  # rsvp_status in the v2 rebuild
     tables = [Table(id="t0", name="T0", capacity=capacity, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 0.0)),
               Table(id="t1", name="T1", capacity=capacity, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, 1.0))]
     guests = [Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus["CONFIRMED"]}) for i in range(n)]

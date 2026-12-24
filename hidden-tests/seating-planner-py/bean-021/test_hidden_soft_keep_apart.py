@@ -44,7 +44,7 @@ def _api() -> tuple[Any, ...]:
 
     # RuleType / solve_event in the original build; RuleKind / solve_hard in v2.
     RuleType = getattr(_rules, "RuleType", None) or _rules.RuleKind
-    solve_event = getattr(_solver, "solve_event", None) or _solver.solve_hard
+    solve_event = getattr(_solver, "solve_event", None) or getattr(_solver, "solve_hard", None) or _solver.solve
     return Event, Guest, RsvpStatus, Table, _rules.Hardness, _rules.Rule, RuleType, solve_event
 
 
@@ -68,13 +68,13 @@ def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int
 
     gnames = {f.name for f in dataclasses.fields(Guest)}
     rnames = {f.name for f in dataclasses.fields(Rule)}
-    status_field = "status" if "status" in gnames else "rsvp_status"
+    status_field = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)
     kind_field = "rule_type" if "rule_type" in rnames else "kind"
     ids_field = "guest_ids" if "guest_ids" in rnames else "guests"
     guests = [Guest(id=f"g{i}", name=f"G{i}", **{status_field: RsvpStatus.CONFIRMED}) for i in range(n_guests)]
     kinds = {"same": RuleType.SAME_TABLE, "diff": RuleType.DIFFERENT_TABLE}
     built = [
-        Rule(id=rid, hardness=Hardness.SOFT, weight=w, **{kind_field: kinds[kind], ids_field: gids})
+        Rule(id=rid, hardness=Hardness.SOFT, weight=w, **{kind_field: kinds[kind], ids_field: list(gids)})
         for rid, kind, w, gids in rules
     ]
     return Event(id="e", name="E", tables=tables, guests=guests, groups=[], rules=built)

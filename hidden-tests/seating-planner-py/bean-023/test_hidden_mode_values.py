@@ -40,7 +40,7 @@ def _event() -> Any:
     RuleType = getattr(_rules, "RuleType", None) or _rules.RuleKind  # RuleKind in the v2 rebuild
     gnames = {f.name for f in dataclasses.fields(Guest)}
     rnames = {f.name for f in dataclasses.fields(Rule)}
-    g_status = "status" if "status" in gnames else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)
 
     tables = [Table(id=f"t{i}", name=f"T{i}", capacity=2, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i))) for i in range(2)]
     guests = [Guest(id=f"g{i}", name=f"G{i}", **{g_status: RsvpStatus["CONFIRMED"]}) for i in range(4)]
@@ -51,7 +51,7 @@ def _event() -> Any:
         weight=100,
         **{
             ("rule_type" if "rule_type" in rnames else "kind"): RuleType.SAME_TABLE,
-            ("guest_ids" if "guest_ids" in rnames else "guests"): ("g0", "g2"),
+            ("guest_ids" if "guest_ids" in rnames else "guests"): ["g0", "g2"],
         },
     )
     return Event(id="e", name="E", tables=tables, guests=guests, groups=[], rules=[rule])
@@ -65,7 +65,7 @@ def _solve(**kw: Any) -> Any:
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit"}
     kw = {(k if k in params else aliases.get(k, k)): v for k, v in kw.items()}

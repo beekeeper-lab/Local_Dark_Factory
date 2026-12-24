@@ -41,7 +41,7 @@ def _names() -> tuple[str, str]:
 
     fields = {f.name for f in dataclasses.fields(Guest)}
     return (
-        "status" if "status" in fields else "rsvp_status",
+        next(n for n in ("status", "rsvp_status", "rsvp") if n in fields),
         "reserved_seat" if "reserved_seat" in fields else "seat_reserved",
     )
 
@@ -126,7 +126,7 @@ def _distance_rule(distance_m: Any, min_zones: Any, hard: bool = False) -> Any:
     names = {f.name for f in dataclasses.fields(Rule)}
     kw: dict[str, Any] = {
         ("rule_type" if "rule_type" in names else "kind"): RuleType.MIN_DISTANCE,
-        ("guest_ids" if "guest_ids" in names else "guests"): ("g-1", "g-2"),
+        ("guest_ids" if "guest_ids" in names else "guests"): ["g-1", "g-2"],
     }
     return Rule(
         id="r-far",

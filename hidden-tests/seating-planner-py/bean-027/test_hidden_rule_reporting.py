@@ -64,7 +64,7 @@ def _event(rules: list[Any], *, caps: tuple[int, ...] = (2, 2), groups: dict[str
 
     from seating_planner.domain import Event, Group, Guest, RsvpStatus, Table
 
-    g_status = "status" if "status" in {f.name for f in dataclasses.fields(Guest)} else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in {f.name for f in dataclasses.fields(Guest)})
     guests = [
         Guest(id="g-1", name="g-1", **{g_status: RsvpStatus.CONFIRMED}),
         Guest(id="g-2", name="g-2", **{g_status: RsvpStatus.DECLINED}),
@@ -92,7 +92,7 @@ def _solve(ev: Any, mode: str = "planning") -> Any:
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit"}
     if mode == "low_disruption":

@@ -32,7 +32,7 @@ def _event(statuses: list[str], capacity: int) -> Any:
     RuleType = getattr(_rules, "RuleType", None) or _rules.RuleKind  # RuleKind in the v2 rebuild
     gnames = {f.name for f in dataclasses.fields(Guest)}
     rnames = {f.name for f in dataclasses.fields(Rule)}
-    g_status = "status" if "status" in gnames else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)
     g_reserved = "reserved_seat" if "reserved_seat" in gnames else "seat_reserved"
 
     guests = []

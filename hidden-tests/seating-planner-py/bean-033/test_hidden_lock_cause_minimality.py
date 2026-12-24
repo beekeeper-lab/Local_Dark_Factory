@@ -39,7 +39,7 @@ def _rule(rid: str, kind: str, guest_ids: tuple, hard: bool = True) -> Any:
     names = {f.name for f in dataclasses.fields(_rules.Rule)}
     kw: dict = {
         ("rule_type" if "rule_type" in names else "kind"): getattr(RuleType, kind),
-        ("guest_ids" if "guest_ids" in names else "guests"): tuple(guest_ids),
+        ("guest_ids" if "guest_ids" in names else "guests"): list(guest_ids),
     }
     return _rules.Rule(id=rid, hardness=_rules.Hardness.HARD if hard else _rules.Hardness.SOFT,
                        weight=None, **kw)
@@ -51,7 +51,7 @@ def _guest(gid: str, locked_to: str | None = None) -> Any:
     from seating_planner.domain import Guest, RsvpStatus
 
     names = {f.name for f in dataclasses.fields(Guest)}
-    kw: dict = {("status" if "status" in names else "rsvp_status"): RsvpStatus["CONFIRMED"]}
+    kw: dict = {(next(n for n in ("status", "rsvp_status", "rsvp") if n in names)): RsvpStatus["CONFIRMED"]}
     if locked_to is not None:
         kw["locked_to_table"] = locked_to
     return Guest(id=gid, name=gid, **kw)

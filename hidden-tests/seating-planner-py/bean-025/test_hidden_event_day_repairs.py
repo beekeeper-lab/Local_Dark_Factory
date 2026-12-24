@@ -52,7 +52,7 @@ def _event(caps: dict[str, int], guests: list[str], rules: list[tuple[str, str, 
     RuleType = _rule_enum()
     gnames = {f.name for f in dataclasses.fields(Guest)}
     rnames = {f.name for f in dataclasses.fields(Rule)}
-    g_status = "status" if "status" in gnames else "rsvp_status"
+    g_status = next(n for n in ("status", "rsvp_status", "rsvp") if n in gnames)
     r_kind = "rule_type" if "rule_type" in rnames else "kind"
     r_guests = "guest_ids" if "guest_ids" in rnames else "guests"
     kinds = {"same": RuleType.SAME_TABLE, "diff": RuleType.DIFFERENT_TABLE}
@@ -74,7 +74,7 @@ def _solve(ev: Any, current: dict[str, str], **kw: Any) -> Any:
 
     from seating_planner import solver
 
-    fn = getattr(solver, "solve_event", None) or solver.solve_hard
+    fn = getattr(solver, "solve_event", None) or getattr(solver, "solve_hard", None) or solver.solve
     params = inspect.signature(fn).parameters
     aliases = {"current": "current_assignments", "movement_limit": "move_limit", "unlocked": "unlocked_guest_ids"}
     args: dict[str, Any] = {"mode": "event_day", "current": current, **kw}
