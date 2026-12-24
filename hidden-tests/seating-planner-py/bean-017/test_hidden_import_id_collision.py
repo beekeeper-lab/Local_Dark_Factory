@@ -73,7 +73,18 @@ def _save_event(repo: Any, event: Any, actor: str) -> None:
 
 
 def _audit_len(repo: Any) -> int:
-    return len((getattr(repo, "audit_log", None) or repo.audit_entries)())
+    read = getattr(repo, "audit_log", None) or getattr(repo, "audit_entries", None)
+    if read is not None:
+        return len(read())
+    import sqlite3  # this build reads the audit log through store.entries
+
+    from seating_planner.store import entries
+
+    conn = sqlite3.connect(str(repo._db_path))
+    try:
+        return len(entries(conn, "ev-017"))
+    finally:
+        conn.close()
 
 
 def _fresh_event() -> Any:
@@ -238,6 +249,8 @@ def test_an_explicit_id_never_collides_with_an_earlier_auto_generated_one(tmp_pa
                     except (TypeError, AttributeError, UnicodeDecodeError, ImportError):
                         continue  # wrong argument shape guess, not a real finding
                     except (ValueError, RuntimeError) as exc:
+                        if isinstance(csv_value, str) and csv_value == str(csv_path):
+                            continue  # a path string handed to a text parameter
                         pytest.fail(
                             f"{label} raised {type(exc).__name__} on a preview-clean "
                             f"two-row file ({order}, csv argument type "

@@ -173,14 +173,25 @@ def _save_event(repo: Any, event: Any, actor: str) -> None:
 
 
 def _audit_len(repo: Any) -> int:
-    return len((getattr(repo, "audit_log", None) or repo.audit_entries)())
+    read = getattr(repo, "audit_log", None) or getattr(repo, "audit_entries", None)
+    if read is not None:
+        return len(read())
+    import sqlite3  # this build reads the audit log through store.entries
+
+    from seating_planner.store import entries
+
+    conn = sqlite3.connect(str(repo._db_path))
+    try:
+        return len(entries(conn, "ev-017"))
+    finally:
+        conn.close()
 
 
 def _event() -> Any:
     from seating_planner.domain import Event, Guest, RsvpStatus, Table
 
     names = {f.name for f in dataclasses.fields(Guest)}
-    status_field = "status" if "status" in names else "rsvp_status"
+    status_field = next(n for n in ("status", "rsvp_status", "rsvp") if n in names)
     household_field = "household_id" if "household_id" in names else "household"
     return Event(
         id="ev-017", name="Import",
