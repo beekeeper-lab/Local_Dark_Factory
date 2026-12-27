@@ -112,6 +112,11 @@ def solve_event(event: Any, *, mode: str, time_limit_s: float = 10.0, seed: int 
             event, mode=mode, current=current, movement_limit=movement_limit,
             unlocked=unlocked, time_limit_s=time_limit_s, seed=seed,
             num_search_workers=num_search_workers)
+    if not hasattr(solver, "solve_hard"):  # v3: solver.solve with flat keywords
+        kw3: dict = {"mode": mode, "time_limit_s": time_limit_s, "seed": seed,
+                     "num_search_workers": num_search_workers, "current_assignments": current,
+                     "movement_limit": movement_limit, "unlocked_guests": unlocked}
+        return solver.solve(event, **{k: v for k, v in kw3.items() if v is not None})
     params = inspect.signature(solver.solve_hard).parameters
     cfg_names = {f.name for f in dataclasses.fields(solver.SolverConfig)}
     cfg_kw = {"time_limit_s": time_limit_s, "seed": seed}
@@ -123,6 +128,30 @@ def solve_event(event: Any, *, mode: str, time_limit_s: float = 10.0, seed: int 
         if val is not None:
             kw[key if key in params else alias] = frozenset(val) if key == "unlocked" else val
     return solver.solve_hard(event, **kw)
+
+
+def _why(result: Any) -> Any:
+    if hasattr(result, "infeasibility_report"):
+        return result.infeasibility_report
+    return result.infeasibility  # v3
+
+
+def _named(report: Any) -> Any:
+    if hasattr(report, "conflict_rule_ids"):
+        return report.conflict_rule_ids
+    return report.conflicting_rule_ids  # v3
+
+
+def _shortfall(report: Any) -> int:
+    if hasattr(report, "capacity_shortfall"):
+        return report.capacity_shortfall
+    import re  # v3 states the shortage only in the add_capacity message
+
+    for rec in report.recommendations:
+        m = re.search(r"(\d+) eligible guests need more seats than the (\d+) seats", rec.message)
+        if rec.kind == "add_capacity" and m:
+            return int(m.group(1)) - int(m.group(2))
+    return 0
 
 
 def _report(mode: str = "planning") -> Any:
@@ -141,7 +170,7 @@ def _report(mode: str = "planning") -> Any:
     )
     kwargs = {"current": {"g0": "t1"}, "movement_limit": 100} if mode == "low_disruption" else {}
     result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "5 guests at 4 seats is infeasible"
     return report
 
@@ -149,10 +178,10 @@ def _report(mode: str = "planning") -> Any:
 def test_a_harmless_rule_is_not_named_alongside_a_shortage() -> None:
     for mode in ("planning", "low_disruption"):
         report = _report(mode)
-        assert report.capacity_shortfall == 1, f"{mode}: expected a 1-seat shortfall"
-        assert "r-ok" not in report.conflict_rule_ids, (
+        assert _shortfall(report) == 1, f"{mode}: expected a 1-seat shortfall"
+        assert "r-ok" not in _named(report), (
             f"{mode}: r-ok conflicts with nothing and must not be named: "
-            f"{report.conflict_rule_ids}"
+            f"{_named(report)}"
         )
 
 
@@ -169,7 +198,7 @@ def test_dropping_the_harmless_rule_alone_does_not_help() -> None:
         groups=[], rules=[],
     )
     result = solve_event(ev, mode="planning", time_limit_s=10.0, seed=0, num_search_workers=1)
-    assert result.infeasibility_report is not None, "still short a seat with r-ok already gone"
+    assert _why(result) is not None, "still short a seat with r-ok already gone"
 
 
 def test_a_group_rule_naming_depends_on_where_the_seat_goes_not_which_table() -> None:
@@ -198,12 +227,12 @@ def test_a_group_rule_naming_depends_on_where_the_seat_goes_not_which_table() ->
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        report = result.infeasibility_report
+        report = _why(result)
         assert report is not None, f"{mode}: 5 guests at 4 seats is infeasible"
-        assert report.capacity_shortfall == 1, f"{mode}: expected a 1-seat shortfall"
-        assert not report.conflict_rule_ids, (
+        assert _shortfall(report) == 1, f"{mode}: expected a 1-seat shortfall"
+        assert not _named(report), (
             f"{mode}: neither A nor B conflicts with anything once the right table "
-            f"gains a seat, so neither may be named: {report.conflict_rule_ids}"
+            f"gains a seat, so neither may be named: {_named(report)}"
         )
 
 
@@ -234,7 +263,7 @@ def _any_placement_restores_feasibility(
         )
         result = solve_event(new_event, mode=mode, time_limit_s=10.0, seed=0,
                               num_search_workers=1, **kwargs)
-        if result.infeasibility_report is None:
+        if _why(result) is None:
             return True
     return False
 
@@ -267,9 +296,9 @@ def test_the_shortfall_cure_is_checked_against_one_real_placement_of_it() -> Non
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        report = result.infeasibility_report
+        report = _why(result)
         assert report is not None, f"{mode}: 6 guests at 5 seats is infeasible"
-        assert report.capacity_shortfall == 1, f"{mode}: expected a 1-seat shortfall"
+        assert _shortfall(report) == 1, f"{mode}: expected a 1-seat shortfall"
 
         # Sanity: the shortfall alone, by any real placement, truly cannot cure this.
         assert not _any_placement_restores_feasibility(ev, set(), 1, mode, **kwargs), (
@@ -277,16 +306,16 @@ def test_the_shortfall_cure_is_checked_against_one_real_placement_of_it() -> Non
             "both groups' rules kept, so the test fixture itself is wrong"
         )
         # So a rule must be named -- capacity alone is not a valid diagnosis here.
-        assert report.conflict_rule_ids, (
+        assert _named(report), (
             f"{mode}: a rule must be named; no real placement of the 1-seat shortfall "
             f"seats both 3-guest groups, so capacity alone is not enough: "
-            f"{report.conflict_rule_ids}"
+            f"{_named(report)}"
         )
         # And dropping exactly the named rules, plus some real placement of the
         # shortfall, must actually restore feasibility (ac3).
         assert _any_placement_restores_feasibility(
-            ev, set(report.conflict_rule_ids), report.capacity_shortfall, mode, **kwargs
+            ev, set(_named(report)), _shortfall(report), mode, **kwargs
         ), (
-            f"{mode}: dropping the named rules {report.conflict_rule_ids} plus the "
+            f"{mode}: dropping the named rules {_named(report)} plus the "
             "shortfall, by some real placement, must restore feasibility"
         )
