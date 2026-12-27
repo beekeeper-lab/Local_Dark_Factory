@@ -91,7 +91,7 @@ def _table(tid: str, capacity: int = 4) -> Any:
 def _guest(gid: str, status: str = "confirmed") -> Any:
     from seating_planner.domain import Guest, RsvpStatus
 
-    key = "status" if "status" in _fields(Guest) else "rsvp_status"  # rsvp_status in v2
+    key = next(k for k in ("status", "rsvp_status", "rsvp") if k in _fields(Guest))  # rsvp in v3
     return Guest(id=gid, name=gid, **{key: RsvpStatus[status.upper()]})
 
 
@@ -104,13 +104,13 @@ def _rule(rid: str, kind: str, hardness: str, weight: int | None, guests: tuple[
     names = _fields(Rule)
     args: dict[str, Any] = {
         ("rule_type" if "rule_type" in names else "kind"): RuleType(kind),
-        ("guest_ids" if "guest_ids" in names else "guests"): guests,
+        ("guest_ids" if "guest_ids" in names else "guests"): list(guests),  # a list in v3
     }
     if "group_ids" in names:
         args["group_ids"] = groups
     elif groups:
         assert len(groups) == 1, "this build's Rule names a single group"
-        args["group_id"] = groups[0]
+        args["group" if "group" in names else "group_id"] = groups[0]  # group in v3
     return Rule(id=rid, hardness=Hardness(hardness), weight=weight, **args, **kw)
 
 
@@ -210,9 +210,18 @@ def test_a_mutated_event_is_refused_in_every_mode(build: Callable[[], Any], name
 # --- ac2 ---------------------------------------------------------------------
 
 
+def _lock(ev: Any, guest_id: str, table_id: str) -> None:
+    if hasattr(ev, "lock_guest"):
+        ev.lock_guest(guest_id, table_id)
+        return
+    from seating_planner.domain import Lock
+
+    ev.locks.append(Lock(guest_id, table_id))  # v3 keeps a list on the event
+
+
 def _lock_to_removed_table() -> Any:
     ev = _event()
-    ev.lock_guest("g-1", "t-2")
+    _lock(ev, "g-1", "t-2")
     ev.tables.pop()
     return ev
 
@@ -227,16 +236,25 @@ def _lock_on_removed_guest() -> Any:
         # cannot outlive its guest: there is nothing dangling to refuse.
         pytest.skip("a lock lives on its guest in this build and cannot dangle")
     ev = _event(guests=["g-1", "g-2", "g-gone"])
-    ev.lock_guest("g-gone", "t-1")
+    _lock(ev, "g-gone", "t-1")
     ev.guests.pop()
     return ev
 
 
-def _group_names_a_stranger() -> Any:
+def _group(gid: str, name: str, members: tuple[str, ...]) -> Any:
     from seating_planner.domain import Group
 
-    ev = _event(groups=[Group(id="grp-fam", name="Family", member_ids=("g-1", "g-2"))])
-    ev.groups[0].member_ids = ("g-1", "g-stranger")
+    if "member_ids" in _fields(Group):
+        return Group(id=gid, name=name, member_ids=members)
+    return Group(id=gid, name=name, guest_ids=list(members))  # v3
+
+
+def _group_names_a_stranger() -> Any:
+    ev = _event(groups=[_group("grp-fam", "Family", ("g-1", "g-2"))])
+    if hasattr(ev.groups[0], "member_ids"):
+        ev.groups[0].member_ids = ("g-1", "g-stranger")
+    else:
+        ev.groups[0].guest_ids = ["g-1", "g-stranger"]
     return ev
 
 
@@ -322,13 +340,14 @@ def _repo(tmp_path: Path) -> Any:
 
 def _saved_shape(ev: Any) -> tuple[Any, ...]:
     def _status(g: Any) -> Any:
-        return (g.status if hasattr(g, "status") else g.rsvp_status).value.lower()
+        key = next(k for k in ("status", "rsvp_status", "rsvp") if hasattr(g, k))
+        return getattr(g, key).value.lower()
 
     def _seat(g: Any) -> Any:
         return g.reserved_seat if hasattr(g, "reserved_seat") else g.seat_reserved
 
     # The original keeps locks on the event; v2 keeps one on each guest.
-    locks = dict(ev.locks) if hasattr(ev, "locks") else {
+    locks = dict((l.guest_id, l.table_id) if hasattr(l, "guest_id") else l for l in (ev.locks.items() if isinstance(ev.locks, dict) else ev.locks)) if hasattr(ev, "locks") else {
         g.id: g.locked_to_table for g in ev.guests if g.locked_to_table is not None
     }
     return (
@@ -357,7 +376,7 @@ def test_save_refuses_what_could_not_be_loaded_and_keeps_the_saved_event(
 ) -> None:
     repo = _repo(tmp_path)
     good = _event(rules=[_rule("r-keep", "same_table", "soft", 4, ("g-1", "g-2"))])
-    good.lock_guest("g-1", "t-1")
+    _lock(good, "g-1", "t-1")
     _save(repo, good, actor="setup")
     before = _saved_shape(_load(repo, "ev-030"))
 
@@ -372,16 +391,14 @@ def test_save_does_not_refuse_what_load_can_load(tmp_path: Path) -> None:
     # A rule naming a group the event does not have yet, a disabled rule naming
     # nobody the event has, a group naming a stranger: each loads back, so
     # none is a reason to refuse a save.
-    from seating_planner.domain import Group
-
     ev = _event(
         rules=[
             _rule("r-template", "same_table", "hard", None, groups=("grp-later",)),
             _rule("r-off", "different_table", "soft", 2, ("g-x", "g-y"), enabled=False),
         ],
-        groups=[Group(id="grp-fam", name="Family", member_ids=("g-1", "g-stranger"))],
+        groups=[_group("grp-fam", "Family", ("g-1", "g-stranger"))],
     )
-    ev.lock_guest("g-2", "t-2")
+    _lock(ev, "g-2", "t-2")
     _save(repo, ev, actor="setup")
     loaded = _load(repo, "ev-030")
     assert _saved_shape(loaded) == _saved_shape(ev)
