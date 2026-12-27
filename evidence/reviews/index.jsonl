@@ -86,3 +86,4 @@
 {"run_id": "bean-025-20261224T201646Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "wrong-diagnosis", "defect": "event-day diagnosis named rules whose removal alone did not help; fixed by operator in dbf1c75 and merged", "source": "evidence/reviews/bean-025-20261224T201646Z.md"}
 {"run_id": "bean-026-20261224T220750Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-026-20261224T220750Z.md"}
 {"run_id": "bean-027-20261227T102628Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-027-20261227T102628Z.md"}
+{"run_id": "bean-029-20261227T113220Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "edge-case", "defect": "distance_m=NaN accepted by rule validation; fixed by operator in 01a2617 and merged", "source": "evidence/reviews/bean-029-20261227T113220Z.md"}
