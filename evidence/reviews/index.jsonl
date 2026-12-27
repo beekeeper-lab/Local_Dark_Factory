@@ -84,3 +84,4 @@
 {"run_id": "bean-023-20261224T181429Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-023-20261224T181429Z.md"}
 {"run_id": "bean-024-20261224T185758Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "vacuous-test", "defect": "new tests stayed green with the solver or the soft-rule solve hard-wired to one worker; fixed by operator in dd3a7b3 and merged", "source": "evidence/reviews/bean-024-20261224T185758Z.md"}
 {"run_id": "bean-025-20261224T201646Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "wrong-diagnosis", "defect": "event-day diagnosis named rules whose removal alone did not help; fixed by operator in dbf1c75 and merged", "source": "evidence/reviews/bean-025-20261224T201646Z.md"}
+{"run_id": "bean-026-20261224T220750Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-026-20261224T220750Z.md"}
