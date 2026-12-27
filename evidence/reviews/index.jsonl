@@ -87,3 +87,4 @@
 {"run_id": "bean-026-20261224T220750Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-026-20261224T220750Z.md"}
 {"run_id": "bean-027-20261227T102628Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "evidence/reviews/bean-027-20261227T102628Z.md"}
 {"run_id": "bean-029-20261227T113220Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "edge-case", "defect": "distance_m=NaN accepted by rule validation; fixed by operator in 01a2617 and merged", "source": "evidence/reviews/bean-029-20261227T113220Z.md"}
+{"run_id": "bean-030-20261227T123051Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "incomplete-validation", "defect": "Enabled hard rules naming an unknown guest or group still solved, and a rule kind or hardness left as a string passed validation and was solved wrongly.", "source": "independent pre-merge review"}
