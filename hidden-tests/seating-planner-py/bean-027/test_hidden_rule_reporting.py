@@ -47,13 +47,13 @@ def _rule(rid: str, kind: str, hardness: str, weight: int | None, guests: tuple[
     hard = {"hard": Hardness.HARD, "soft": Hardness.SOFT}
     args: dict[str, Any] = {
         ("rule_type" if "rule_type" in rnames else "kind"): kinds[kind],
-        ("guest_ids" if "guest_ids" in rnames else "guests"): guests,
+        ("guest_ids" if "guest_ids" in rnames else "guests"): list(guests),
     }
     if "group_ids" in rnames:
         args["group_ids"] = groups
     elif groups:
         assert len(groups) == 1, "this build's Rule names a single group"
-        args["group_id"] = groups[0]
+        args["group_id" if "group_id" in rnames else "group"] = groups[0]
     return Rule(id=rid, hardness=hard[hardness], weight=weight, **args, **kw)
 
 
@@ -77,9 +77,24 @@ def _event(rules: list[Any], *, caps: tuple[int, ...] = (2, 2), groups: dict[str
         tables=[Table(id=f"t-{i}", name=f"t-{i}", capacity=c, shape=__import__("seating_planner.domain", fromlist=["TableShape"]).TableShape("round"), position=(0.0, float(i)))
                 for i, c in enumerate(caps, start=1)],
         guests=guests,
-        groups=[Group(id=gid, name=gid, member_ids=m) for gid, m in (groups or {}).items()],
+        groups=[
+            Group(id=gid, name=gid, **{
+                ("member_ids" if "member_ids" in {f.name for f in dataclasses.fields(Group)} else "guest_ids"): list(m)
+            })
+            for gid, m in (groups or {}).items()
+        ],
         rules=rules,
     )
+
+
+def _state_word(name: str) -> str:
+    """Module constants in the original build; the RuleState enum in this one."""
+    import importlib
+
+    try:
+        return str(getattr(importlib.import_module("seating_planner.solver.result"), name))
+    except ImportError:
+        return str(getattr(importlib.import_module("seating_planner.solver.interpret").RuleState, name).value)
 
 
 # Parametrizing would hide a failing mode: verify.sh reads a test as passed
@@ -120,7 +135,7 @@ def _score(result: Any) -> Any:
 # --- ac1 and the constraint ------------------------------------------------
 
 def test_hard_rule_with_one_eligible_guest_is_unevaluable_like_its_soft_twin() -> None:
-    from seating_planner.solver.result import UNEVALUABLE
+    UNEVALUABLE = _state_word("UNEVALUABLE")
 
     rules = [
         _rule("hard-same", "same", "hard", None, ("g-1", "g-2")),
@@ -138,7 +153,7 @@ def test_hard_rule_with_one_eligible_guest_is_unevaluable_like_its_soft_twin() -
 
 
 def test_hard_rule_with_no_eligible_guest_is_unevaluable() -> None:
-    from seating_planner.solver.result import UNEVALUABLE
+    UNEVALUABLE = _state_word("UNEVALUABLE")
 
     result = _solve(_event([_rule("hard-none", "same", "hard", None, ("g-2", "g-5"))]))
     assert result.status == "feasible"
@@ -146,7 +161,8 @@ def test_hard_rule_with_no_eligible_guest_is_unevaluable() -> None:
 
 
 def test_hard_rule_on_a_group_with_one_eligible_member_is_unevaluable() -> None:
-    from seating_planner.solver.result import SATISFIED, UNEVALUABLE
+    SATISFIED = _state_word("SATISFIED")
+    UNEVALUABLE = _state_word("UNEVALUABLE")
 
     rules = [_rule("hard-fam", "same", "hard", None, groups=("fam",))]
     result = _solve(_event(rules, groups={"fam": ("g-1", "g-2", "g-5")}))
@@ -156,7 +172,7 @@ def test_hard_rule_on_a_group_with_one_eligible_member_is_unevaluable() -> None:
 
 
 def test_hard_rule_with_two_eligible_guests_is_still_satisfied() -> None:
-    from seating_planner.solver.result import SATISFIED
+    SATISFIED = _state_word("SATISFIED")
 
     rules = [
         _rule("hard-same", "same", "hard", None, ("g-1", "g-2", "g-3")),
@@ -219,7 +235,8 @@ def test_solve_refuses_a_duplicate_id_on_a_disabled_rule() -> None:
 
 def _check_agreement(rules: list[Any], result: Any) -> None:
     from seating_planner.rules import Hardness
-    from seating_planner.solver.result import SATISFIED, VIOLATED
+    SATISFIED = _state_word("SATISFIED")
+    VIOLATED = _state_word("VIOLATED")
 
     enabled = [r for r in rules if r.enabled]
     assert sorted(_states(result)) == sorted(r.id for r in enabled), "one state per enabled rule"
@@ -256,7 +273,7 @@ def test_states_score_and_violations_agree() -> None:
 
 
 def test_states_agree_on_an_infeasible_result() -> None:
-    from seating_planner.solver.result import SATISFIED
+    SATISFIED = _state_word("SATISFIED")
 
     rules = [
         _rule("hard-with", "same", "hard", None, ("g-1", "g-3")),
