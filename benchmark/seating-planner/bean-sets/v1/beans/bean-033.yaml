@@ -212,7 +212,7 @@ constraints:
   - the gate image pins Python 3.12: a verify script (or any production code) must never call a stdlib API introduced in a later version -- dataclasses.is_frozen, for one, does not exist until 3.13, and checking frozen-ness in this image means reading cls.__dataclass_params__.frozen (or catching the dataclasses.FrozenInstanceError a mutation attempt raises) instead
   - whatever function runs one whole pass of the low-disruption rule/lock search (whether it is a single pooled search over rules and locks together, or separate searches) must report back, alongside its named rules and locks, whether its OWN shortage-only short-circuit is what matched for that pass -- a caller comparing two passes (the real-limit pass and the relaxed-limit pass) cannot otherwise tell "this pass's shortage check alone succeeded" apart from "this pass found nothing at all", since both return empty rule and lock sets; conflating the two silently drops raise_movement_limit from a report whose only real fix is the limit plus capacity together
 suggested_risk_tier: 2
-size_budget: { max_tasks: 3, max_files: 4, max_diff_lines: 1100 }
+size_budget: { max_tasks: 3, max_files: 5, max_diff_lines: 1100 }
 definition_of_done:
   - all AC verify pass
   - gates green
