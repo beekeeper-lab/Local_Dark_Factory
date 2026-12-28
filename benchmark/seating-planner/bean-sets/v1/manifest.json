@@ -393,11 +393,11 @@
     },
     {
       "date": "2026-12-27",
-      "change": "bean-033 max_files 4 -> 5",
+      "change": "bean-033 max_files 4 -> 5, max_diff_lines 1100 -> 1300",
       "by": "Claude, under the operator's keep-the-runs-going instruction",
       "reopens_approval": false,
       "rule": "Budget only; no criterion changes.",
-      "note": "The v3 build also had to correct an older low-disruption test that the new behaviour changes (ac8), making a fifth file."
+      "note": "The v3 build also had to correct an older low-disruption test that the new behaviour changes (ac8), making a fifth file and 1231 changed lines."
     }
   ],
   "approval_order": "bean id order (001..020), which is a valid topological order: every bean's dependencies carry a lower order. Checked, not assumed.",
