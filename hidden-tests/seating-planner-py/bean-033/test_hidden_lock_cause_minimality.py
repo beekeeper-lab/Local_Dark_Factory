@@ -73,6 +73,10 @@ def _event(*, locks: Any = None, guests: Any = (), **kw: Any) -> Any:
 
     locks = dict(locks or {})
     if _has_event_locks():
+        from seating_planner import domain
+
+        if hasattr(domain, "Lock"):  # v3 keeps a list of Lock on the event
+            locks = [domain.Lock(g, t) for g, t in locks.items()]
         return Event(guests=list(guests), locks=locks, **kw)
     guests = [dataclasses.replace(g, locked_to_table=locks[g.id]) if g.id in locks else g
               for g in guests]
@@ -116,6 +120,11 @@ def solve_event(event: Any, *, mode: str, time_limit_s: float = 10.0, seed: int 
             event, mode=mode, current=current, movement_limit=movement_limit,
             unlocked=unlocked, time_limit_s=time_limit_s, seed=seed,
             num_search_workers=num_search_workers)
+    if not hasattr(solver, "solve_hard"):  # v3: solver.solve with flat keywords
+        kw3: dict = {"mode": mode, "time_limit_s": time_limit_s, "seed": seed,
+                     "num_search_workers": num_search_workers, "current_assignments": current,
+                     "movement_limit": movement_limit, "unlocked_guests": unlocked}
+        return solver.solve(event, **{k: v for k, v in kw3.items() if v is not None})
     params = inspect.signature(solver.solve_hard).parameters
     cfg_names = {f.name for f in dataclasses.fields(solver.SolverConfig)}
     cfg_kw = {"time_limit_s": time_limit_s, "seed": seed}
@@ -127,6 +136,30 @@ def solve_event(event: Any, *, mode: str, time_limit_s: float = 10.0, seed: int 
         if val is not None:
             kw[key if key in params else alias] = frozenset(val) if key == "unlocked" else val
     return solver.solve_hard(event, **kw)
+
+
+def _why(result: Any) -> Any:
+    if hasattr(result, "infeasibility_report"):
+        return result.infeasibility_report
+    return result.infeasibility  # v3
+
+
+def _named(report: Any) -> Any:
+    if hasattr(report, "conflict_rule_ids"):
+        return report.conflict_rule_ids
+    return report.conflicting_rule_ids  # v3
+
+
+def _shortfall(report: Any) -> int:
+    if hasattr(report, "capacity_shortfall"):
+        return report.capacity_shortfall
+    import re  # v3 states the shortage only in the add_capacity message
+
+    for rec in report.recommendations:
+        m = re.search(r"(\d+) eligible guests need more seats than the (\d+) seats", rec.message)
+        if rec.kind == "add_capacity" and m:
+            return int(m.group(1)) - int(m.group(2))
+    return 0
 
 
 def test_a_keep_set_cause_is_never_named_through_a_partner_that_already_fails_alone() -> None:
@@ -158,12 +191,12 @@ def test_a_keep_set_cause_is_never_named_through_a_partner_that_already_fails_al
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        report = result.infeasibility_report
+        report = _why(result)
         assert report is not None, f"{mode}: r-big alone cannot be satisfied at any 2-seat table"
-        assert report.capacity_shortfall == 0, f"{mode}: 6 guests at 6 seats, no shortfall expected"
-        assert report.conflict_rule_ids == ("r-big",), (
+        assert _shortfall(report) == 0, f"{mode}: 6 guests at 6 seats, no shortfall expected"
+        assert _named(report) == ("r-big",), (
             f"{mode}: only r-big conflicts with anything; r-ok is harmless and must not "
-            f"be named: {report.conflict_rule_ids}"
+            f"be named: {_named(report)}"
         )
         unlocked_guests = _unlock_ids(report)
         assert not unlocked_guests, (
@@ -190,7 +223,7 @@ def test_dropping_only_r_big_restores_feasibility() -> None:
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        assert result.infeasibility_report is None, (
+        assert _why(result) is None, (
             f"{mode}: with r-big removed, r-ok plus g5's lock should be solvable"
         )
 
@@ -213,9 +246,9 @@ def test_a_lock_is_not_named_when_the_shortfall_alone_already_cures_it() -> None
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        report = result.infeasibility_report
+        report = _why(result)
         assert report is not None, f"{mode}: 5 guests at 4 seats is infeasible"
-        assert report.capacity_shortfall == 1, f"{mode}: expected a 1-seat shortfall"
+        assert _shortfall(report) == 1, f"{mode}: expected a 1-seat shortfall"
         unlocked_guests = _unlock_ids(report)
         assert not unlocked_guests, (
             f"{mode}: g0's lock does not need releasing -- the shortfall alone cures "
@@ -238,7 +271,7 @@ def test_releasing_the_lock_alone_does_not_help() -> None:
         groups=[], rules=[], locks={},
     )
     result = solve_event(ev, mode="planning", time_limit_s=10.0, seed=0, num_search_workers=1)
-    assert result.infeasibility_report is not None, "still short a seat with the lock already gone"
+    assert _why(result) is not None, "still short a seat with the lock already gone"
 
 
 def _any_placement_restores_feasibility(
@@ -268,7 +301,7 @@ def _any_placement_restores_feasibility(
         )
         result = solve_event(new_event, mode=mode, time_limit_s=10.0, seed=0,
                               num_search_workers=1, **kwargs)
-        if result.infeasibility_report is None:
+        if _why(result) is None:
             return True
     return False
 
@@ -303,19 +336,19 @@ def test_a_bystander_is_never_named_when_the_shortfall_needs_slack_the_keep_set_
     )
     for mode, kwargs in (("planning", {}), ("low_disruption", {"current": {"g0": "t1"}, "movement_limit": 100})):
         result = solve_event(ev, mode=mode, time_limit_s=10.0, seed=0, num_search_workers=1, **kwargs)
-        report = result.infeasibility_report
+        report = _why(result)
         assert report is not None, f"{mode}: 7 guests at 6 seats is infeasible"
-        assert report.capacity_shortfall == 1, f"{mode}: expected a 1-seat shortfall"
-        assert report.conflict_rule_ids == ("r-a", "r-b"), (
+        assert _shortfall(report) == 1, f"{mode}: expected a 1-seat shortfall"
+        assert _named(report) == ("r-a", "r-b"), (
             f"{mode}: only the real contradiction may be named; r-ok is harmless: "
-            f"{report.conflict_rule_ids}"
+            f"{_named(report)}"
         )
         unlocked_guests = _unlock_ids(report)
         assert not unlocked_guests, (
             f"{mode}: g6's lock conflicts with nothing and must not be named: {unlocked_guests}"
         )
         assert _any_placement_restores_feasibility(
-            ev, {"r-a", "r-b"}, report.capacity_shortfall, mode, **kwargs
+            ev, {"r-a", "r-b"}, _shortfall(report), mode, **kwargs
         ), f"{mode}: dropping the real pair plus the shortfall must restore feasibility"
 
 
@@ -347,12 +380,12 @@ def test_a_bystander_is_never_named_when_keeping_nothing_is_already_infeasible()
         ev, mode="low_disruption", current=chart, movement_limit=0,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "three guests frozen onto a two-seat table is infeasible"
-    assert report.capacity_shortfall == 0, "six guests at six seats: no shortfall"
-    assert report.conflict_rule_ids == (), (
+    assert _shortfall(report) == 0, "six guests at six seats: no shortfall"
+    assert _named(report) == (), (
         f"r-ok is already satisfied by the chart and changes nothing: "
-        f"{report.conflict_rule_ids}"
+        f"{_named(report)}"
     )
     unlocked_guests = _unlock_ids(report)
     assert not unlocked_guests, (
@@ -384,9 +417,9 @@ def test_a_plain_shortage_is_never_blamed_on_the_movement_limit() -> None:
         ev, mode="low_disruption", current={"g0": "t1"}, movement_limit=100,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "5 guests at 4 seats is infeasible"
-    assert report.capacity_shortfall == 1, "expected a 1-seat shortfall"
+    assert _shortfall(report) == 1, "expected a 1-seat shortfall"
     kinds = {rec.kind for rec in report.recommendations}
     assert "add_capacity" in kinds, (
         f"a plain shortage must still recommend add_capacity: {kinds}"
@@ -414,7 +447,7 @@ def test_raising_the_movement_limit_alone_does_not_help_the_plain_shortage() -> 
         ev, mode="low_disruption", current={"g0": "t1"}, movement_limit=1000,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    assert result.infeasibility_report is not None, (
+    assert _why(result) is not None, (
         "still short a seat no matter how high the movement limit goes"
     )
 
@@ -450,10 +483,10 @@ def test_a_rule_contradiction_is_still_named_when_the_chart_alone_is_also_infeas
         ev, mode="low_disruption", current=chart, movement_limit=0,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "three guests charted onto a two-seat table is infeasible"
-    assert report.capacity_shortfall == 0, "six guests at six real seats: no shortfall"
-    assert report.conflict_rule_ids, (
+    assert _shortfall(report) == 0, "six guests at six real seats: no shortfall"
+    assert _named(report), (
         "r-a and r-b directly contradict each other and must be named even though "
         "the chart's own capacity violation makes every real-limit probe fail"
     )
@@ -466,16 +499,16 @@ def test_a_rule_contradiction_is_still_named_when_the_chart_alone_is_also_infeas
     # restores feasibility; raising the limit alone (rules kept) does not.
     cured = _event(
         id="e", name="e", tables=ev.tables, guests=ev.guests, groups=[],
-        rules=[r for r in ev.rules if r.id not in report.conflict_rule_ids], locks={},
+        rules=[r for r in ev.rules if r.id not in _named(report)], locks={},
     )
     assert solve_event(
         cured, mode="low_disruption", current=chart, movement_limit=99,
         time_limit_s=10.0, seed=0, num_search_workers=1,
-    ).infeasibility_report is None, "dropping the named rules plus raising the limit must cure it"
+    ).infeasibility is None, "dropping the named rules plus raising the limit must cure it"
     assert solve_event(
         ev, mode="low_disruption", current=chart, movement_limit=99,
         time_limit_s=10.0, seed=0, num_search_workers=1,
-    ).infeasibility_report is not None, "raising the limit alone, rules kept, must not cure it"
+    ).infeasibility is not None, "raising the limit alone, rules kept, must not cure it"
 
 
 def test_a_timed_out_keep_set_probe_never_gets_named() -> None:
@@ -522,11 +555,11 @@ def test_a_timed_out_keep_set_probe_never_gets_named() -> None:
     # go UNKNOWN, none may be named for it -- confirmed stable over repeated
     # runs in the gate image.
     result = solve_event(ev, mode="planning", time_limit_s=0.2, seed=0, num_search_workers=1)
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "the real pair makes this infeasible regardless of the time budget"
-    assert report.conflict_rule_ids == ("ra", "rb"), (
+    assert _named(report) == ("ra", "rb"), (
         f"only the real contradictory pair may be named, time pressure or not: "
-        f"{report.conflict_rule_ids}"
+        f"{_named(report)}"
     )
     unlocked_guests = _unlock_ids(report)
     assert not unlocked_guests, (
@@ -567,13 +600,13 @@ def test_a_rule_is_still_named_when_only_relaxing_the_limit_would_cure_the_short
         ev, mode="low_disruption", current=chart, movement_limit=0,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "3 guests on 2 one-seat tables, frozen, is infeasible"
-    assert report.capacity_shortfall == 1, "expected a 1-seat shortfall"
-    assert report.conflict_rule_ids == ("r0",), (
+    assert _shortfall(report) == 1, "expected a 1-seat shortfall"
+    assert _named(report) == ("r0",), (
         f"r0 genuinely conflicts at the real (zero) movement limit and must be "
         f"named -- a report naming only capacity is not enough to cure this "
-        f"event: {report.conflict_rule_ids}"
+        f"event: {_named(report)}"
     )
     kinds = {rec.kind for rec in report.recommendations}
     assert "add_capacity" in kinds, f"the real shortfall must still be reported: {kinds}"
@@ -593,7 +626,7 @@ def test_a_rule_is_still_named_when_only_relaxing_the_limit_would_cure_the_short
         assert solve_event(
             grown, mode="low_disruption", current=chart, movement_limit=0,
             time_limit_s=10.0, seed=0, num_search_workers=1,
-        ).infeasibility_report is not None, (
+        ).infeasibility is not None, (
             "add_capacity alone, real limit held, r0 kept, must still fail -- "
             "proving r0 had to be named too"
         )
@@ -607,7 +640,7 @@ def test_a_rule_is_still_named_when_only_relaxing_the_limit_would_cure_the_short
     assert solve_event(
         cured, mode="low_disruption", current=chart, movement_limit=0,
         time_limit_s=10.0, seed=0, num_search_workers=1,
-    ).infeasibility_report is None, "dropping r0 plus the extra seat together must cure it"
+    ).infeasibility is None, "dropping r0 plus the extra seat together must cure it"
 
 
 def test_the_diagnosis_honours_a_tight_requested_time_budget() -> None:
@@ -649,7 +682,7 @@ def test_the_diagnosis_honours_a_tight_requested_time_budget() -> None:
     t0 = time.time()
     result = solve_event(ev, mode="planning", time_limit_s=0.02, seed=0, num_search_workers=1)
     elapsed = time.time() - t0
-    assert result.infeasibility_report is not None, "the real pair makes this infeasible regardless of budget"
+    assert _why(result) is not None, "the real pair makes this infeasible regardless of budget"
     assert elapsed < 15.0, (
         f"a 0.02s time budget must actually bound the internal probes -- this took "
         f"{elapsed:.1f}s, close to the ~22s a hard-coded 2.0s-per-probe budget always "
@@ -691,10 +724,10 @@ def test_a_plain_shortage_curable_only_by_relaxing_the_limit_still_names_it() ->
         ev, mode="low_disruption", current=chart, movement_limit=0,
         time_limit_s=10.0, seed=0, num_search_workers=1,
     )
-    report = result.infeasibility_report
+    report = _why(result)
     assert report is not None, "4 guests frozen onto a 2-seat table, real limit zero, is infeasible"
-    assert report.capacity_shortfall == 1, "7 guests at 6 real seats: expected a 1-seat shortfall"
-    assert report.conflict_rule_ids == (), "no rules in this event; none may be named"
+    assert _shortfall(report) == 1, "7 guests at 6 real seats: expected a 1-seat shortfall"
+    assert _named(report) == (), "no rules in this event; none may be named"
     unlocked_guests = _unlock_ids(report)
     assert not unlocked_guests, f"no locks in this event; none may be named: {unlocked_guests}"
     kinds = {rec.kind for rec in report.recommendations}
@@ -718,7 +751,7 @@ def test_a_plain_shortage_curable_only_by_relaxing_the_limit_still_names_it() ->
         assert solve_event(
             grown, mode="low_disruption", current=chart, movement_limit=0,
             time_limit_s=10.0, seed=0, num_search_workers=1,
-        ).infeasibility_report is not None, (
+        ).infeasibility is not None, (
             f"add_capacity alone at {grown_cap}, real limit held, must still fail -- "
             "proving the limit had to be named too"
         )
@@ -727,7 +760,7 @@ def test_a_plain_shortage_curable_only_by_relaxing_the_limit_still_names_it() ->
     assert solve_event(
         ev, mode="low_disruption", current=chart, movement_limit=99,
         time_limit_s=10.0, seed=0, num_search_workers=1,
-    ).infeasibility_report is not None, "raising the limit alone, no extra seat, must still fail"
+    ).infeasibility is not None, "raising the limit alone, no extra seat, must still fail"
     # Only the limit AND capacity together cure it.
     cured_tables = [
         Table(id=t.id, name=t.name, capacity=t.capacity + (1 if t.id == "t1" else 0),
@@ -738,4 +771,4 @@ def test_a_plain_shortage_curable_only_by_relaxing_the_limit_still_names_it() ->
     assert solve_event(
         cured, mode="low_disruption", current=chart, movement_limit=99,
         time_limit_s=10.0, seed=0, num_search_workers=1,
-    ).infeasibility_report is None, "dropping the limit plus the extra seat together must cure it"
+    ).infeasibility is None, "dropping the limit plus the extra seat together must cure it"
