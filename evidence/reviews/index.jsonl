@@ -92,3 +92,4 @@
 {"run_id": "bean-032-20261227T173425Z", "repo": "seating-planner-py-v3", "verdict": "merge", "source": "independent pre-merge review"}
 {"run_id": "bean-033-20261227T193634Z", "repo": "seating-planner-py-v3", "verdict": "do-not-merge", "defect_class": "incomplete-diagnosis", "defect": "Conflicts of three or more items were not named (or nothing was), a regression on rules alone, and an older movement-limit test was inverted without need.", "source": "independent pre-merge review"}
 {"run_id": "bean-001-20261231T204504Z", "repo": "seating-planner-py-v4", "verdict": "merge", "source": "evidence/reviews/bean-001-20261231T204504Z.md"}
+{"run_id": "bean-002-20261231T212437Z", "repo": "seating-planner-py-v4", "verdict": "do-not-merge, then merge after operator fix", "source": "evidence/reviews/bean-002-20261231T212437Z.md"}

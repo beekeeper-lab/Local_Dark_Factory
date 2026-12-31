@@ -13,6 +13,9 @@ somewhere, and find out where. You did not write this code: read it as a strange
    - people or things that should not count: absent, removed, disabled, unknown ids
    - values of the wrong kind that Python accepts quietly: `True` for 1, `"no"` for a
      bool, NaN, infinity, negative numbers, a string where an enum is expected
+     Test these at runtime, on every field. "The type checker catches it" is not an answer:
+     data from a file or a request is never type checked. Accepted and then misjudged is
+     a defect; so is a bool result that is not a bool
    - three or more items where the test uses two, and a realistic large size
    - a failure half way through, a timeout, and two callers at once
    - an argument that is accepted and then ignored
