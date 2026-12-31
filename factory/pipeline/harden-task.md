@@ -4,7 +4,9 @@ somewhere, and find out where. You did not write this code: read it as a strange
 1. Read the bean (`factory/beans/<bean id>-*/bean.yaml`), then the source and tests
    this bean added or changed. The commits before you are not visible, so use the
    spec's file list.
-2. For each acceptance criterion, write down inputs its existing test does not try,
+2. Read each acceptance criterion word by word. Where its test checks less than the words
+   say, check the words: "installed" means a real install would work, "every" means every.
+   Then, for each criterion, write down inputs its existing test does not try,
    then run them. Work through at least:
    - the same thing given twice, in reverse order, or empty; ids that repeat; one
      name listed twice in a group

@@ -43,7 +43,7 @@ acceptance_criteria:
     text: Pytest runs and collects at least one passing test.
     verify: { kind: test, test_id: "tests/test_scaffold.py::test_package_imports" }
 constraints:
-  - "pyproject.toml declares ruff, mypy, pytest and pytest-cov as development dependencies"
+  - "the distribution is named seating-planner, and pyproject.toml declares ruff, mypy, pytest and pytest-cov as development dependencies"
   - Python 3.11 or later
   - text: ortools declared as a dependency but not yet imported by any module
     # Declared and imported are different lines in different files. The grep is
