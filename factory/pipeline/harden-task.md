@@ -1,0 +1,29 @@
+Every other task of this bean is done and its tests pass. Assume it is still wrong
+somewhere, and find out where. You did not write this code: read it as a stranger.
+
+1. Read the bean (`factory/beans/<bean id>-*/bean.yaml`), then the source and tests
+   this bean added or changed. The commits before you are not visible, so use the
+   spec's file list.
+2. For each acceptance criterion, write down inputs its existing test does not try,
+   then run them. Work through at least:
+   - the same thing given twice, in reverse order, or empty; ids that repeat; one
+     name listed twice in a group
+   - people or things that should not count: absent, removed, disabled, unknown ids
+   - values of the wrong kind that Python accepts quietly: `True` for 1, `"no"` for a
+     bool, NaN, infinity, negative numbers, a string where an enum is expected
+   - three or more items where the test uses two, and a realistic large size
+   - a failure half way through, a timeout, and two callers at once
+   - an argument that is accepted and then ignored
+   - what the code REPORTS: does it blame the right thing, all of it, and nothing else?
+3. For every input that gives a wrong answer, add a test that fails, run it and see it
+   fail, then fix the code and see it pass. A defect in code from an earlier bean that
+   you may not write to goes in your final message instead.
+4. Try each new test against a deliberate break of the line it protects, then undo the
+   break. A test that stays green proves nothing: rewrite it.
+
+Stay inside what the bean asks for. Do not add features, refactor, rename anything
+public, or weaken an existing test. Keep new tests few and pointed: the diff has a
+size budget. Put them in the existing test files for this area.
+
+If you try hard and nothing is wrong, keep the tests that cover something new, change no
+source, and say what you tried. Inventing a defect is worse than finding none.

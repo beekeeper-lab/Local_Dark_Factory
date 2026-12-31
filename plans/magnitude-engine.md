@@ -93,3 +93,22 @@ Commands for decision 2, run by Gregg:
     sudo cp --reflink=always /usr/share/ollama/.ollama/models/blobs/sha256-2bb22714289826d7b9e0ba376c3ce47d08bce39abe598745857c44d88c09bdbf /home/gregg/workspace/LocalAI/models/gguf/qwen3.8-27b-q8_0.gguf
     sudo cp --reflink=always /usr/share/ollama/.ollama/models/blobs/sha256-ac3714bfdddeca31351f2752bf1a63f266f4df87c0b68c895e44945ca704448e /home/gregg/workspace/LocalAI/models/gguf/qwen3.8-27b-extra-ac3714.gguf
     sudo chown gregg:gregg /home/gregg/workspace/LocalAI/models/gguf/qwen3.8-27b-q8_0.gguf /home/gregg/workspace/LocalAI/models/gguf/qwen3.8-27b-extra-ac3714.gguf
+
+## 2026-12-31: engine replay, and the v4 run
+
+Six saved developer requests, two passes each, output capped at 500 tokens
+(`bench/engine-replay.py`, `bench/results/engine-replay-20261231.jsonl`):
+
+| | Magnitude | Ollama |
+|---|---|---|
+| Decode, ordinary samples | 12–28 tok/s | 13–21 tok/s |
+| Cold prefill | 260–470 tok/s | 300–400 tok/s |
+
+No clear winner. It is not a clean comparison: Ollama counted fewer prompt tokens for the same
+request (28,851 against 44,912 at the widest), and samples that mostly repeat earlier text ran at
+44–120 tok/s on both. So the v3 build being 36% faster than v2 is not shown to come from the engine.
+The developer stays on Magnitude for v4, to keep it comparable with v3.
+
+v4 = `seating-planner-py-v4`, beans 001–010 of bean set v2, `FACTORY_HARDEN=1`, pytest in the worker,
+the word-match check as a warning. Baseline is v3's same ten beans: 972 model minutes, 8 blocked at
+first review. Target: 4 or fewer blocked, no stop over names.

@@ -52,6 +52,14 @@ if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
 
+def _round() -> Any:
+    """A round table's shape: the enum member where the build has one."""
+    from seating_planner import domain
+
+    kinds = getattr(domain, "TableShape", None)
+    return kinds("round") if kinds is not None else "round"
+
+
 def _first_field(cls: type, candidates: tuple[str, ...]) -> str:
     """The first of ``candidates`` that is an actual field of ``cls``."""
     names = {f.name for f in dataclasses.fields(cls)}
@@ -109,7 +117,7 @@ def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int
     rule_guests_field = _first_field(Rule, ("guests", "guest_ids"))
 
     tables = [
-        Table(id=f"t{i}", name=f"T{i}", capacity=c, shape="round", position=(0.0, float(i)))
+        Table(id=f"t{i}", name=f"T{i}", capacity=c, shape=_round(), position=(0.0, float(i)))
         for i, c in enumerate(capacities)
     ]
     guests = [

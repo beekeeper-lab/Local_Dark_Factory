@@ -950,5 +950,31 @@ want "the flag wins"                   "expected exit 4: --max-attempts 1 overri
 nope  "and no second attempt runs"     "the flag must win over the environment" \
       grep -qF "ATTEMPT 2/" <<<"$out"
 
+reset_run
+printf '\n== FACTORY_HARDEN: one more task, after the rest, verified by the gates ==\n\n'
+cat > "$WORK/gates.yaml" <<'YAML'
+gates:
+  - { id: hard, run: ["sh", "-c", "grep -q HARDENED src/a.py"] }
+YAML
+harden() { FACTORY_HARDEN=1 FACTORY_VERIFY_SANDBOX=0 run_loop --gates "$WORK/gates.yaml" "$@"; }
+act task-1.1 <<'SH'
+mkdir -p src && printf 'GOOD\n' > src/a.py
+SH
+act task-2.1 <<'SH'
+mkdir -p src && printf 'b\n' > src/b.py
+SH
+act task-3.1 <<'SH'
+grep -q 'Assume it is still wrong' "$ATTEMPT_DIR/task.json" && printf 'HARDENED\n' >> src/a.py
+SH
+check "it is planned last"             "3. task-3" "$(harden --dry-run)"
+nope  "and not planned when off"       "the task must be opt-in" grep -q 'task-3' <<<"$(run_loop --dry-run)"
+out="$(harden)"
+check "it runs and is verified"        "PASS   task-3     verified on attempt 1" "$out"
+check "all three tasks count"          "BUILD COMPLETE  3 task(s) verified" "$out"
+want  "it is committed on its own"     "expected a commit for task-3" \
+  bash -c "git -C '$REPO' log --oneline | grep -q 'build(task-3): Try to break'"
+nope  "the spec's task list is not edited" "tasks.yaml is evidence" grep -q 'task-3' "$REPO/tasks.yaml"
+check "a resume does not run it twice" "SKIP   task-3" "$(harden)"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

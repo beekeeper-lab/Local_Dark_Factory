@@ -53,22 +53,21 @@ dependency's work is missing from `/work`, it is missing — that is a real find
 and stopping to say so is right. Say it from the listing, which is evidence, and
 do not qualify it with what you could not check in git.
 
-## ruff and mypy are in here, and the rest of the toolchain is not
+## ruff, mypy and pytest are in here, and the rest of the toolchain is not
 
-This container has node, git's binary, pi, and `python3` with `ruff`, `mypy` and
-the project's runtime dependency (ortools) — at exactly the versions the gate
-image pins, so that code written here can be checked here. It has no `pytest`
-and no project venv. The gates and the task `verify` commands still run in a
+This container has node, git's binary, pi, and `python3` with `ruff`, `mypy`,
+`pytest` and the project's runtime dependency (ortools) — at exactly the versions
+the gate image pins, so that code written here can be checked here. It has no
+project venv: run tests as `PYTHONPATH=src pytest -q`. The gates and the task `verify` commands still run in a
 separate, digest-pinned image, from a clean state, by the controller, so that
 every "it passed" in this repository is a claim about one known toolchain rather
 than about whatever happened in the session that wrote the code.
 
-**So run ruff and mypy rather than reasoning about what they would say, and do
-not go looking for anything else.** A clean run of your own is a self-check,
-not a verdict, and not something to report as one. For everything you cannot
-run — `pytest`, the `verify` commands — read them as the definition of done and
-say plainly what you could not check. Calling that a defect in your environment
-is not right, and neither is softening a conclusion because of it.
+**So run ruff, mypy and pytest rather than reasoning about what they would say,
+and do not go looking for anything else.** A clean run of your own is a self-check,
+not a verdict, and not something to report as one. The `verify` commands and the
+gates are the definition of done and the controller runs them; if there is something
+you could not check, say so plainly.
 
 ## so run them, and do not simulate them
 
@@ -77,6 +76,7 @@ When a task says "ruff-clean", "ruff-format-clean" or "mypy strict clean":
     ruff check .
     ruff format <each path in write_paths>   # rewrites them in place
     mypy src
+    PYTHONPATH=src pytest -q
 
 `ruff format` on the files you were given is how a file gets format-clean. Never
 work out by hand where the formatter would split a line, and never count
@@ -120,10 +120,10 @@ Read, in this order:
    was not given is a spec problem, and a human needs to see it. Working around
    it is the failure mode this rule exists to prevent — a real run (BEAN-121)
    invented a workaround that was worse than the gap it papered over.
-4. **Run `ruff` and `mypy` yourself; you cannot run the `verify` commands** —
-   see "ruff and mypy are in here" above. `verify` is the definition of done,
-   not something you execute. Never report a task as done on the strength of a
-   run of your own, and never edit a test so that it passes.
+4. **Run `ruff`, `mypy` and `PYTHONPATH=src pytest -q` yourself before you finish**, and
+   fix what they report. A new test should fail before your change and pass after it,
+   by assertion and not by an import or type error. Your run is a self-check: the
+   controller runs `verify` itself, and never edit a test only so that it passes.
 5. Finish the session. There is nothing to stamp and no verdict to write: exiting
    cleanly *is* declaring the task done.
 

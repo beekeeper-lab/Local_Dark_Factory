@@ -14,7 +14,7 @@
 # Built by factory/worker-image/build.sh, which refuses to print a digest for an
 # image that does not hold its contract.
 schema_version: worker-manifest/1.0.0
-image: "localhost/factory-worker-pi:20260923@sha256:19cd85dff9380baf8545bbed91004ac444c3f009b29983ccca25de75d804954e"
+image: "localhost/factory-worker-pi:20261231@sha256:905c57ec537e491a977fd633f8e0d7f94c5d613f11c19fd8ee33c56f79db51d6"
 
 verify_versions_at_startup: true
 
@@ -26,6 +26,7 @@ expect_versions:
   # still run in the gate image, and that is the only "it passed" recorded.
   ruff: "0.16.7"
   mypy: "2.3.1"
+  pytest: "9.1.1"
   ortools: "9.15.6755"
 
 # What the container may do, recorded here so that a run record citing this

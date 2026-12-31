@@ -473,7 +473,7 @@ SK="$(cd "$PIPELINE_DIR/../skills" && pwd)"
 _first=""
 for _s in factory-build-task factory-spec factory-doc; do
   _f="$SK/$_s/SKILL.md"
-  _sec="$(awk '/^## git is not available in here/,/^## ruff and mypy are in here/' "$_f" | head -n -1)"
+  _sec="$(awk '/^## git is not available in here/,/^## ruff, mypy and pytest are in here/' "$_f" | head -n -1)"
   if [ -n "$_sec" ]; then printf '  ok    %s says so\n' "$_s"; PASS=$((PASS+1))
   else printf '  FAIL  %s does not say git is unavailable\n' "$_s"; FAIL=$((FAIL+1)); fi
   if [ -z "$_first" ]; then _first="$_sec"
@@ -492,17 +492,17 @@ done
 _first=""
 for _s in factory-build-task factory-spec factory-doc; do
   _f="$SK/$_s/SKILL.md"
-  _sec="$(awk '/^## ruff and mypy are in here/{on=1; print; next} on && /^## /{exit} on' "$_f")"
+  _sec="$(awk '/^## ruff, mypy and pytest are in here/{on=1; print; next} on && /^## /{exit} on' "$_f")"
   if [ -n "$_sec" ]; then printf '  ok    %s says what the toolchain is\n' "$_s"; PASS=$((PASS+1))
   else printf '  FAIL  %s does not say what the toolchain is\n' "$_s"; FAIL=$((FAIL+1)); fi
   if [ -z "$_first" ]; then _first="$_sec"
   elif [ "$_sec" = "$_first" ]; then printf '  ok    %s says it identically\n' "$_s"; PASS=$((PASS+1))
   else printf '  FAIL  %s has drifted from factory-build-task\n' "$_s"; FAIL=$((FAIL+1)); fi
 done
-# It names the tools that are present and the one that is not, because a worker
-# told "no toolchain" simulates ruff and one told "a toolchain" goes hunting for
-# pytest.
-for _w in '`ruff`' '`mypy`' 'no `pytest`' 'not a verdict'; do
+# It names the tools that are present (pytest since 2026-12-31) and what is not,
+# because a worker told "no toolchain" simulates ruff and one told "a toolchain"
+# goes hunting for a venv.
+for _w in '`ruff`' '`mypy`' '`pytest`' 'project venv' 'not a verdict'; do
   if grep -qF "$_w" <<<"$_first"; then printf '  ok    the toolchain section says %s\n' "$_w"; PASS=$((PASS+1))
   else printf '  FAIL  the toolchain section does not say %s\n' "$_w"; FAIL=$((FAIL+1)); fi
 done
@@ -510,7 +510,7 @@ done
 # its own paths — `ruff format .` would reformat files outside write_paths and
 # throw the attempt away.
 _bt_run="$(awk '/^## so run them, and do not simulate them/{on=1; next} on && /^## /{exit} on' "$SK/factory-build-task/SKILL.md")"
-for _w in 'ruff check .' 'ruff format <each path in write_paths>' 'mypy src'; do
+for _w in 'ruff check .' 'ruff format <each path in write_paths>' 'mypy src' 'PYTHONPATH=src pytest -q'; do
   if grep -qF "$_w" <<<"$_bt_run"; then printf '  ok    build-task says to run: %s\n' "$_w"; PASS=$((PASS+1))
   else printf '  FAIL  build-task does not say to run: %s\n' "$_w"; FAIL=$((FAIL+1)); fi
 done

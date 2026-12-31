@@ -28,7 +28,7 @@ Checks, in order:
   2. tasks.yaml exists and validates against schemas/task.schema.json
   3. every task's write_paths ⊆ the bean's allowed_write_paths
   3b. and none of them inside a path the bean's non_goals or constraints forbid
-  3c. and no task's intent describes what a DIFFERENT approved bean is for
+  3c. a warning when a task's intent describes what a DIFFERENT approved bean is for
   4. every acceptance criterion is claimed by at least one task
   5. no verify the controller cannot run (manual / judge)
   6. dependencies resolve, and there are no cycles
@@ -70,6 +70,7 @@ BEAN_ID="$(jq -r '.id' <<<"$BEAN_JSON")"
 FAILED=0
 ok()   { printf '  ok    %-26s %s\n' "$1" "$2"; }
 bad()  { printf '  FAIL  %-26s %s\n' "$1" "$2"; FAILED=1; }
+note() { printf '  note  %-26s %s\n' "$1" "$2"; }
 
 printf '\nSPEC CHECK %s\n\n' "$BEAN_ID"
 
@@ -183,7 +184,10 @@ esac
 # the persistence layer, the REST API and the report renderer" — which
 # controller-fitness had as "not decidable from the documents, needs a judge".
 #
-# It refuses, and the two rules in plans-other-beans.sh are what make that safe:
+# It warns, since 2026-12-31. It used to refuse, and in the v3 rebuild about nine
+# refusals were false alarms (a task naming a function or mode another bean's title
+# also names); none was a real one. The write paths and the bean's own forbidden
+# paths still refuse. The two rules in plans-other-beans.sh limit the noise:
 # a term must be absent from this bean's own vocabulary and present in exactly one
 # other bean's title. bean-002's non-goals name bean-003's rule model, and those
 # words are therefore its own and cannot match. Measured against the real
@@ -205,7 +209,7 @@ case "$pob_rc" in
      else
        ok "plans-other-beans" "$(printf '%s' "$POB_OUT" | sed 's/^plans-other-beans: //')"
      fi ;;
-  1) bad "plans-other-beans" "plans work that belongs to another bean: $(printf '%s\n' "$POB_OUT" | grep -E '^  - ' | sed 's/^  - //' | paste -sd'; ' -)" ;;
+  1) note "plans-other-beans" "WARNING, not a refusal — may plan work that belongs to another bean: $(printf '%s\n' "$POB_OUT" | grep -E '^  - ' | sed 's/^  - //' | paste -sd'; ' -)" ;;
   *) bad "plans-other-beans" "could not be checked — $(printf '%s' "$POB_OUT" | head -1)" ;;
 esac
 

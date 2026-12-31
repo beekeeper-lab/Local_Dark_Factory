@@ -30,7 +30,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git python3 python3-venv \
  && rm -rf /var/lib/apt/lists/*
 
-# ruff and mypy, at the gate's versions, so the worker can check its own work.
+# ruff, mypy and (since 2026-12-31) pytest, at the gate's versions, so the worker
+# can check its own work. Without pytest, sessions wrote tests they never ran.
 #
 # Until 2026-09-23 this image had no Python at all, and the worker was asked for
 # files that are "ruff-clean, ruff-format-clean, mypy strict clean" without any
@@ -53,14 +54,19 @@ RUN apt-get update \
 ARG RUFF_VERSION
 ARG MYPY_VERSION
 ARG ORTOOLS_VERSION
+ARG PYTEST_VERSION
+ARG PYTEST_COV_VERSION
 RUN test -n "$RUFF_VERSION" && test -n "$MYPY_VERSION" && test -n "$ORTOOLS_VERSION" \
-      || { echo "RUFF_VERSION, MYPY_VERSION and ORTOOLS_VERSION build args are required — build with worker-image/build.sh" >&2; exit 1; }
+ && test -n "$PYTEST_VERSION" && test -n "$PYTEST_COV_VERSION" \
+      || { echo "RUFF_VERSION, MYPY_VERSION, ORTOOLS_VERSION, PYTEST_VERSION and PYTEST_COV_VERSION build args are required — build with worker-image/build.sh" >&2; exit 1; }
 RUN python3 -m venv /opt/checks \
  && /opt/checks/bin/pip install --no-cache-dir \
       ruff=="${RUFF_VERSION}" \
       mypy=="${MYPY_VERSION}" \
       ortools=="${ORTOOLS_VERSION}" \
- && ln -s /opt/checks/bin/ruff /opt/checks/bin/mypy /usr/local/bin/
+      pytest=="${PYTEST_VERSION}" \
+      pytest-cov=="${PYTEST_COV_VERSION}" \
+ && ln -s /opt/checks/bin/ruff /opt/checks/bin/mypy /opt/checks/bin/pytest /usr/local/bin/
 
 ARG PI_VERSION
 RUN test -n "$PI_VERSION" || { echo "PI_VERSION build arg is required — an unpinned agent is not a pinned image" >&2; exit 1; }
@@ -81,6 +87,7 @@ ENV HOME=/home/worker \
     NODE_OPTIONS=--max-old-space-size=2048 \
     RUFF_CACHE_DIR=/tmp/ruff-cache \
     MYPY_CACHE_DIR=/tmp/mypy-cache \
+    PYTEST_ADDOPTS="-p no:cacheprovider" \
     PYTHONDONTWRITEBYTECODE=1
 RUN mkdir -p /home/worker && chmod 0777 /home/worker
 

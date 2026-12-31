@@ -72,3 +72,10 @@ doclint reported a three-thousand-character section as empty because it treated
 any heading as the end of a section. The model said so in its own retry report
 and was right. See the commit "doclint called a 3000-character section empty, and
 the model was right".
+
+## The rebuilds
+
+| directory | what it evidences |
+| --- | --- |
+| `rebuild-v2` | Per-bean step times and reviews of the second build, against the first. |
+| `run-log` | One line per bean run and per rework, across builds, engines and settings. Its README says how to read them. |

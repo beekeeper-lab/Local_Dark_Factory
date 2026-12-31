@@ -193,6 +193,28 @@ BEAN_PATHS_JSON="$(jq -c '.allowed_write_paths // []' <<<"$BEAN_JSON")"
 jq -e 'length > 0' >/dev/null <<<"$BEAN_PATHS_JSON" \
   || die "bean $BEAN_ID declares no allowed_write_paths — nothing could be contained"
 
+# ------------------------------------------------ the "try to break it" task --
+# FACTORY_HARDEN=1 adds one last task the spec did not write: a fresh session
+# reads the finished change as a stranger, writes the edge-case tests nobody
+# wrote, and fixes what they catch. 21 of 32 v3 beans reached the pre-merge
+# review with a real defect their own tests could not see; this is the line's
+# chance to find it first. It is an ordinary task, so containment, attempts,
+# commits and the record are the ones every task gets. tasks.yaml is the spec
+# step's evidence and is not touched: the id is always one past its last.
+if [ "${FACTORY_HARDEN:-0}" = 1 ]; then
+  HG="${GATES_FILE:-$ROOT/factory/gates.lock.yaml}"
+  [ -f "$HG" ] || die "FACTORY_HARDEN=1 verifies with the repository's gates; no manifest at $HG"
+  HARDEN_VERIFY="$("$PIPELINE_DIR/yaml2json.sh" "$HG" | jq -c '[.gates[] | {kind:"command", run:.run}]')" \
+    && jq -e 'length > 0' >/dev/null <<<"$HARDEN_VERIFY" || die "could not read the gates from $HG"
+  HARDEN_INTENT="$(cat "$PIPELINE_DIR/harden-task.md")" || die "harden-task.md is missing"
+  TASKS_JSON="$(jq -c --argjson v "$HARDEN_VERIFY" --argjson p "$BEAN_PATHS_JSON" --arg i "$HARDEN_INTENT" '
+    ([.tasks[].id | capture("^task-(?<n>[0-9]+)$").n | tonumber] | max // 0) as $n
+    | [.tasks[].id] as $ids
+    | .tasks += [{id:"task-\($n + 1)", title:"Try to break the finished change", intent:$i,
+        write_paths:$p, depends_on:$ids, satisfies:[], verify:$v, max_attempts:3}]' <<<"$TASKS_JSON")" \
+    || die "could not add the try-to-break-it task"
+fi
+
 # ------------------------------------------- order, and the task-list checks --
 # Dependency order, cycles, unknown ids and duplicate ids, in one pass. A cycle
 # here would otherwise surface as a task that never runs.

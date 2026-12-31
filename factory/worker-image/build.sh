@@ -31,6 +31,8 @@ podman build \
   --build-arg "RUFF_VERSION=$RUFF_VERSION" \
   --build-arg "MYPY_VERSION=$MYPY_VERSION" \
   --build-arg "ORTOOLS_VERSION=$ORTOOLS_VERSION" \
+  --build-arg "PYTEST_VERSION=$PYTEST_VERSION" \
+  --build-arg "PYTEST_COV_VERSION=$PYTEST_COV_VERSION" \
   -t "$IMAGE_NAME:$TAG" \
   -f "$HERE/Containerfile" "$HERE"
 
@@ -47,6 +49,9 @@ got="$(podman run --rm --network=none --entrypoint ruff "$IMAGE_NAME:$TAG" --ver
 
 got="$(podman run --rm --network=none --entrypoint mypy "$IMAGE_NAME:$TAG" --version 2>&1 | awk '{print $2}')"
 [ "$got" = "$MYPY_VERSION" ] && ok "mypy" "$got" || bad "mypy" "image has ${got:-<none>}, gate-image/versions.env says $MYPY_VERSION"
+
+got="$(podman run --rm --network=none --entrypoint pytest "$IMAGE_NAME:$TAG" --version 2>&1 | awk '{print $2}')"
+[ "$got" = "$PYTEST_VERSION" ] && ok "pytest" "$got" || bad "pytest" "image has ${got:-<none>}, gate-image/versions.env says $PYTEST_VERSION"
 
 got="$(podman run --rm --network=none --entrypoint /opt/checks/bin/python "$IMAGE_NAME:$TAG" -c 'import ortools; print(ortools.__version__)' 2>&1 | tail -1)"
 [ "$got" = "$ORTOOLS_VERSION" ] && ok "ortools" "$got" || bad "ortools" "image has ${got:-<none>}, gate-image/versions.env says $ORTOOLS_VERSION"
