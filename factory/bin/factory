@@ -491,7 +491,7 @@ run from the working tree."
     if [ "${POB_N:-0}" -le 1 ]; then
       say note "plans other beans" "$POB_N bean installed — nothing to compare a task intent against, so this check cannot fire here"
     else
-      good "plans other beans" "$POB_N bean titles to compare task intents against; a task describing a different bean's subject is refused at spec time"
+      good "plans other beans" "$POB_N bean titles to compare task intents against; a task describing a different bean's subject gets a warning at spec time"
     fi
 
     # Hidden tests: configured or not, and if configured, actually hidden.
