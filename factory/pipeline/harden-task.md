@@ -46,5 +46,8 @@ spec: if that choice makes an impossible case pass, or a good case fail, it is a
 input this code receives and then misreports, even if an earlier part should have refused
 it: refuse it here, by name.
 
+And for a criterion you saw fail and put down to a library or to the bean's wording. Look
+for the setting that makes the library behave, and try it, before you call it impossible.
+
 If you try hard and nothing is wrong, keep the tests that cover something new, change no
 source, and say what you tried. Inventing a defect is worse than finding none.
