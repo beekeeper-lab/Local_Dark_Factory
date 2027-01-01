@@ -9,6 +9,14 @@
   "approved_at": "2026-09-14T18:38:56Z",
   "amendments": [
     {
+      "date": "2027-01-01",
+      "change": "beans 011-033 name their public API as a constraint",
+      "by": "Claude Opus 5.6 (automated; Gregg asked for the full set on 2027-01-01)",
+      "reopens_approval": false,
+      "rule": "names only, taken from the v3 build; no acceptance-criteria change",
+      "note": "Same treatment as beans 001-010. The later beans also say which of this build's names the older build's names in their text stand for."
+    },
+    {
       "date": "2026-12-31",
       "change": "beans 001-010 name their public API as a constraint (001: its development dependencies); every size budget +2 files and +350 lines",
       "by": "Claude Opus 5.6 (automated; Gregg approved the changes on 2026-12-31)",

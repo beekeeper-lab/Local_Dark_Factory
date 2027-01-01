@@ -52,6 +52,7 @@ acceptance_criteria:
     text: Locks that contradict a hard rule produce an infeasibility report naming both.
     verify: { kind: test, test_id: "tests/solver/test_locks.py::test_lock_versus_hard_rule_conflict" }
 constraints:
+  - "public names, exactly: seating_planner.domain exports Lock(guest_id, table_id); Event gains locks, a list of Lock; removing a guest's Lock from Event.locks unlocks them; an infeasibility report names a lock through a Recommendation of kind unlock whose message contains the guest id"
   - locks are persisted domain data, never interface state
   - a lock is a fixed variable in the model, not a post-solve correction
 suggested_risk_tier: 2

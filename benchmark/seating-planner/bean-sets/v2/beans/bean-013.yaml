@@ -48,6 +48,7 @@ acceptance_criteria:
     text: A limit of zero produces no table changes at all.
     verify: { kind: test, test_id: "tests/solver/test_low_disruption.py::test_zero_limit_changes_nothing" }
 constraints:
+  - "public names, exactly: OptimizationMode gains LOW_DISRUPTION (value low_disruption); solve gains the keywords current_assignments (a mapping of guest id to table id) and movement_limit (an int); Recommendation gains the kind raise_movement_limit"
   - lexicographic objective, not a weighted sum
   - a disruption is a table change, per the PRD §5 definition
 suggested_risk_tier: 2

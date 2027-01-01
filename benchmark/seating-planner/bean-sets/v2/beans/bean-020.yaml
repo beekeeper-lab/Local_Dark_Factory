@@ -112,6 +112,7 @@ acceptance_criteria:
     text: The refusal is for adjacent-seat rules only -- an event built from default_wedding_rules() (whose accessible_seating rule is a hard min_distance rule) still solves in every mode, exactly as before this bean.
     verify: { kind: test, test_id: "tests/solver/test_unevaluable.py::test_default_wedding_template_still_solves" }
 constraints:
+  - "public names, exactly: SolveResult gains unevaluable_reasons, a dict of rule id to the reason in words; in this bean's text, solve_event and solve_hard mean seating_planner.solver.solve, save_event and load_event are EventRepository methods, a guest in unlocked is one in the unlocked_guests keyword, and conflict_rule_ids means InfeasibilityReport.conflicting_rule_ids"
   - no seat-level layout implementation in this bean
   - only adjacent_seat rules are refused or reported unevaluable by this bean; hard rules of any other kind (min_distance) behave exactly as on main
   - a hard rule that cannot be evaluated is never treated as satisfied

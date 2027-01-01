@@ -48,6 +48,7 @@ acceptance_criteria:
     text: All existing solver tests still pass.
     verify: { kind: command, run: ["pytest", "-q", "tests/solver"] }
 constraints:
+  - "public names, exactly: seating_planner.solver exports OptimizationMode, a string enum with PLANNING (value planning); solve takes the required keyword mode, an OptimizationMode or its string value; SolveResult gains mode"
   - mode is an explicit argument with no default
 suggested_risk_tier: 1
 size_budget: { max_tasks: 4, max_files: 12, max_diff_lines: 900 }

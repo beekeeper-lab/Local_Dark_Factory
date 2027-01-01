@@ -57,6 +57,7 @@ acceptance_criteria:
     text: Every existing solver test still passes unchanged.
     verify: { kind: command, run: ["pytest", "-q", "tests/solver"] }
 constraints:
+  - "public names, exactly: in this bean's text, solve_event and solve_hard mean seating_planner.solver.solve, save_event and load_event are EventRepository methods, a guest in unlocked is one in the unlocked_guests keyword, and conflict_rule_ids means InfeasibilityReport.conflicting_rule_ids"
   - on a tree where the behaviour is already correct, the change is tests only and touches no source file
   - the solve_event signature and the set of accepted modes are unchanged
 suggested_risk_tier: 2

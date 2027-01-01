@@ -77,6 +77,7 @@ acceptance_criteria:
     text: A later row's explicit id never collides with an id the import auto-generated for an earlier no-id row — a preview-clean file always applies without error, regardless of row order.
     verify: { kind: test, test_id: "tests/importer/test_apply.py::test_an_explicit_id_never_collides_with_an_earlier_auto_generated_one" }
 constraints:
+  - "public names, exactly: seating_planner.importer exports preview_import(event, csv_text) returning ImportPreview(invalid, missing, duplicates, would_create, would_update), where the first three are tuples of 1-based data row numbers, apply_import(event, csv_text, allow_partial=False) returning ImportResult(created, updated), and DUPLICATE_RULE, the stated duplicate rule as text; the CSV columns are name, status, id and household, of which name and status are required"
   - duplicate detection uses a stated, testable rule
   - preview opens no write transaction
   - auto-generated ids are reserved against every id the whole file will use, computed before any row is applied, not just the ids already present on the event at that moment

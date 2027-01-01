@@ -53,6 +53,7 @@ acceptance_criteria:
     text: Optimizing a fixed scenario produces the identical assignment it produced before the refactor.
     verify: { kind: test, test_id: "tests/solver/test_determinism.py::test_repeat_run_is_identical" }
 constraints:
+  - "public names, exactly: the public optimization entry point is seating_planner.solver.solve; every name seating_planner.solver exports today is still exported from it"
   - no behaviour change of any kind
   - text: no new dependencies
     # A dependency is added in exactly one file. A refactor that edits it is not

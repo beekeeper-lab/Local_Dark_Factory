@@ -47,6 +47,7 @@ acceptance_criteria:
     text: Generating alternatives changes no saved state.
     verify: { kind: test, test_id: "tests/solver/test_event_day_alternatives.py::test_alternatives_are_read_only" }
 constraints:
+  - "public names, exactly: seating_planner.solver exports event_day_alternatives(event, *, new_guest, current_assignments, time_limit_s, seed, num_search_workers) returning EventDayAlternatives(new_guest_id, has_valid_seat, assignments, alternatives); new_guest is a guest id and the last three keywords are optional; each alternative is an Alternative(kind, disruption_count, violated_rule_ids, violated_rule_weight, subject, message); the kinds are the constants ALTERNATIVE_ADD_TABLE (add_table), ALTERNATIVE_CHANGE_CAPACITY (change_capacity), ALTERNATIVE_UNLOCK (unlock) and ALTERNATIVE_RULE_EXCEPTION (rule_exception), all exported from seating_planner.solver; subject is the id of the table, guest or rule the alternative is about"
   - alternatives are proposals; none is applied automatically
 suggested_risk_tier: 2
 size_budget: { max_tasks: 6, max_files: 6, max_diff_lines: 1250 }

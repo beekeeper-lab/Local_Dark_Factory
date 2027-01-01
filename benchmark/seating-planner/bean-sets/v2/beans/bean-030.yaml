@@ -81,6 +81,7 @@ acceptance_criteria:
     text: Every existing test still passes unchanged.
     verify: { kind: command, run: ["pytest", "-q"] }
 constraints:
+  - "public names, exactly: seating_planner.domain exports EventValidationError; in this bean's text, solve_event and solve_hard mean seating_planner.solver.solve, save_event and load_event are EventRepository methods, a guest in unlocked is one in the unlocked_guests keyword, and conflict_rule_ids means InfeasibilityReport.conflicting_rule_ids"
   - EventValidationError is a subclass of ValueError, importable from seating_planner.domain, so every existing ValueError check still holds
   - the domain module imports nothing from the rules or solver packages; Event.rules stays a list of objects
   - the solve_event and save_event signatures and the result shape are unchanged

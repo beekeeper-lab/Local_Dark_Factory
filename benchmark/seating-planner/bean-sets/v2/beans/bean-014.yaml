@@ -46,6 +46,7 @@ acceptance_criteria:
     text: A new guest is placed only where every hard constraint holds.
     verify: { kind: test, test_id: "tests/solver/test_event_day.py::test_new_guest_respects_hard_rules" }
 constraints:
+  - "public names, exactly: OptimizationMode gains EVENT_DAY (value event_day); the existing chart is solve's current_assignments keyword; solve gains the keyword unlocked_guests, a collection of guest ids"
   - no opportunistic reoptimization after a cancellation
 suggested_risk_tier: 2
 size_budget: { max_tasks: 6, max_files: 6, max_diff_lines: 900 }

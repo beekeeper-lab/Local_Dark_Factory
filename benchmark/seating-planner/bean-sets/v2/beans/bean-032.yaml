@@ -124,6 +124,7 @@ acceptance_criteria:
     text: Whether curing a seat shortage alone restores feasibility is checked against seats that total the shortfall across every table together, never the full shortfall allowed at each table independently, so a diagnosis never claims a shortage-only cure that no real placement of the shortfall could deliver, and removing every named rule plus adding exactly the shortfall still restores feasibility in the same mode.
     verify: { kind: test, test_id: "tests/solver/test_complete_diagnosis.py::test_the_shortfall_cure_is_checked_against_one_real_placement_of_it" }
 constraints:
+  - "public names, exactly: where this bean says capacity_shortfall, the count of missing seats is stated in the message of the add_capacity recommendation and the report gains no field; in this bean's text, solve_event and solve_hard mean seating_planner.solver.solve, save_event and load_event are EventRepository methods, a guest in unlocked is one in the unlocked_guests keyword, and conflict_rule_ids means InfeasibilityReport.conflicting_rule_ids"
   - '"part of some conflict" means there is a set of the event''s enabled hard rules (and, if present, the seat limit) that cannot all hold, and can once the named ones are removed or raised'
   - conflict_rule_ids stays a sorted tuple of rule ids; capacity_shortfall keeps its meaning
   - the solve_event signature is unchanged, and the report stays frozen and serializable through to_dict

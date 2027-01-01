@@ -75,6 +75,7 @@ acceptance_criteria:
     text: A proposal from an infeasible solve is never indistinguishable from a feasible solve that proposes no changes — accepting an infeasible proposal raises instead of writing, and never touches the saved chart.
     verify: { kind: test, test_id: "tests/store/test_proposal_accept.py::test_accepting_an_infeasible_proposal_refuses_and_writes_nothing" }
 constraints:
+  - "public names, exactly: seating_planner.solver exports optimize(event, *, current_chart, mode, time_limit_s, seed, num_search_workers) returning Proposal(feasible, assignments, comparison, event_id, base_chart), where comparison is a tuple of TableChange(guest_id, old_table, new_table); EventRepository gains save_chart(event_id, assignments, *, actor), load_chart(event_id) returning a dict of guest id to table id, accept_proposal(event_id, proposal, *, actor) and decline_proposal(event_id, proposal, *, actor)"
   - optimize and accept are separate operations
   - a Proposal states whether its underlying solve was feasible, not only what it would change; accept() checks this before writing anything
 suggested_risk_tier: 2

@@ -59,6 +59,7 @@ acceptance_criteria:
     text: Every existing test still passes unchanged.
     verify: { kind: command, run: ["pytest", "-q"] }
 constraints:
+  - "public names, exactly: in this bean's text, solve_event and solve_hard mean seating_planner.solver.solve, save_event and load_event are EventRepository methods, a guest in unlocked is one in the unlocked_guests keyword, and conflict_rule_ids means InfeasibilityReport.conflicting_rule_ids"
   - a bool is not a number and not an integer here, as everywhere else in the rule model
   - an integer distance_m is still accepted and stored as a float
   - no solver, store or feasibility code changes
