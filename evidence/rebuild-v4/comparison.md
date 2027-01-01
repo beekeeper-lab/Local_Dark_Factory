@@ -35,7 +35,7 @@ attempt caused by the worker image not matching the gate (since fixed).
 - The break-it task finds real but mostly small defects. The reviewer then found a more
   serious one in nine of ten beans. The same model that wrote the code tends to excuse
   what it finds: as the spec's choice (008), as the library's fault (009).
-- Its instructions were changed after eight of the beans, so this is not a clean experiment.
+- Its instructions were changed after seven of the beans, so this is not a clean experiment.
 - Spec time fell by a third. The fixed names are the likely cause; one run does not prove it.
 - v4's reviews were not blind to everything: bean-010 needed three rounds, and the second
   blocked a defect in the operator's own fix. No other operator fix went back to a reviewer.
@@ -43,5 +43,5 @@ attempt caused by the worker image not matching the gate (since fixed).
 ## Final code (main 2eccce2)
 
 166 tests and 66 invariants pass. Hidden suites for 001-005 and 007 (the others have none):
-46 pass and 4 fail, all four being checks that later beans' work has not started. GitHub's
+45 pass and 4 fail, all four being checks that later beans' work has not started. GitHub's
 checks have never run on v4: it cannot pull the gate image.
