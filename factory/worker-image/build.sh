@@ -24,15 +24,16 @@ source "$HERE/versions.env"
 # ruff at all.
 # shellcheck source=../gate-image/versions.env
 source "$HERE/../gate-image/versions.env"
+# Every package the gate holds, not only the tools: what mypy says depends on the
+# stubs of whatever the project imports.
+GATE_IMAGE="${GATE_IMAGE:-localhost/factory-gate-python:20260914}"
+packages() { podman run --rm --network=none --entrypoint python "$1" -c 'import importlib.metadata as m; print(*sorted(d.name.lower() + "==" + d.version for d in m.distributions() if d.name.lower() != "pip"))'; }
+GATE_PACKAGES="$(packages "$GATE_IMAGE")"
 
 echo "building $IMAGE_NAME:$TAG"
 podman build \
   --build-arg "PI_VERSION=$PI_VERSION" \
-  --build-arg "RUFF_VERSION=$RUFF_VERSION" \
-  --build-arg "MYPY_VERSION=$MYPY_VERSION" \
-  --build-arg "ORTOOLS_VERSION=$ORTOOLS_VERSION" \
-  --build-arg "PYTEST_VERSION=$PYTEST_VERSION" \
-  --build-arg "PYTEST_COV_VERSION=$PYTEST_COV_VERSION" \
+  --build-arg "GATE_PACKAGES=$GATE_PACKAGES" \
   -t "$IMAGE_NAME:$TAG" \
   -f "$HERE/Containerfile" "$HERE"
 
@@ -55,6 +56,9 @@ got="$(podman run --rm --network=none --entrypoint pytest "$IMAGE_NAME:$TAG" --v
 
 got="$(podman run --rm --network=none --entrypoint /opt/checks/bin/python "$IMAGE_NAME:$TAG" -c 'import ortools; print(ortools.__version__)' 2>&1 | tail -1)"
 [ "$got" = "$ORTOOLS_VERSION" ] && ok "ortools" "$got" || bad "ortools" "image has ${got:-<none>}, gate-image/versions.env says $ORTOOLS_VERSION"
+
+got="$(packages "$IMAGE_NAME:$TAG")"
+[ "$got" = "$GATE_PACKAGES" ] && ok "same packages as gate" "$(wc -w <<<"$got") at the same versions" || bad "same packages as gate" "worker has: $got"
 
 podman run --rm --network=none --entrypoint sh "$IMAGE_NAME:$TAG" -c 'test -f /usr/local/lib/model-socket.js' \
   && ok "forwarder present" "/usr/local/lib/model-socket.js" \

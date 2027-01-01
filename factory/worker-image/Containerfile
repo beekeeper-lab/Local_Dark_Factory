@@ -21,13 +21,24 @@
 #    it" means nothing if the harness underneath moved.
 #
 # Rebuild and re-pin with: factory/worker-image/build.sh
-FROM docker.io/library/node:22-slim@sha256:4d676821dff059fd00d277ee4261ef34ea712317fed0737c03941481b5760c96
+#
+# The base is the GATE's base, by the same digest, with node copied in. Until
+# 2027-01-01 it was the other way round: node's image with Debian's Python 3.11.
+# That Python could not install the gate's numpy, whose stubs mypy refuses under
+# python_version 3.11, so v4 bean-006 passed mypy here and failed it at the gate,
+# and the second attempt took 70 minutes to work round an error it could not see.
+FROM docker.io/library/node:22-slim@sha256:4d676821dff059fd00d277ee4261ef34ea712317fed0737c03941481b5760c96 AS node
+
+FROM docker.io/library/python:3.12-slim@sha256:2fe5997d249a808b8eeea52c58a1dbffbba28754dc11699ef5c029f2d818ce79
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 # git, because the worker reads the repository it is editing; ca-certificates is
 # deliberately NOT needed — there is nothing to verify a certificate against on a
 # container with no routes.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git python3 python3-venv \
+ && apt-get install -y --no-install-recommends git \
  && rm -rf /var/lib/apt/lists/*
 
 # ruff, mypy and (since 2026-12-31) pytest, at the gate's versions, so the worker
@@ -43,30 +54,14 @@ RUN apt-get update \
 #
 # A self-check, NOT a verdict. The controller still runs `verify` and the gates
 # in the gate image from a clean state, and that is still the only "it passed"
-# this line records. The versions are read from gate-image/versions.env by
-# build.sh so the two images cannot disagree about what ruff says.
-#
-# Debian's python3 (3.11) rather than the gate's 3.12: the project pins mypy's
-# `python_version` and ruff's `target-version` to 3.11, so the interpreter
-# does not change either tool's answer, and a 3.12 built for a different glibc
-# would not run here. ortools is included only because the project imports it,
-# and mypy strict without it would report import errors the gate does not.
-ARG RUFF_VERSION
-ARG MYPY_VERSION
-ARG ORTOOLS_VERSION
-ARG PYTEST_VERSION
-ARG PYTEST_COV_VERSION
-RUN test -n "$RUFF_VERSION" && test -n "$MYPY_VERSION" && test -n "$ORTOOLS_VERSION" \
- && test -n "$PYTEST_VERSION" && test -n "$PYTEST_COV_VERSION" \
-      || { echo "RUFF_VERSION, MYPY_VERSION, ORTOOLS_VERSION, PYTEST_VERSION and PYTEST_COV_VERSION build args are required — build with worker-image/build.sh" >&2; exit 1; }
-RUN python3 -m venv /opt/checks \
- && /opt/checks/bin/pip install --no-cache-dir \
-      ruff=="${RUFF_VERSION}" \
-      mypy=="${MYPY_VERSION}" \
-      ortools=="${ORTOOLS_VERSION}" \
-      pytest=="${PYTEST_VERSION}" \
-      pytest-cov=="${PYTEST_COV_VERSION}" \
- && ln -s /opt/checks/bin/ruff /opt/checks/bin/mypy /opt/checks/bin/pytest /usr/local/bin/
+# this line records. GATE_PACKAGES is every package in the gate image at its exact
+# version, read out of that image by build.sh, so the two cannot disagree: pinning
+# only the tools left numpy to differ.
+ARG GATE_PACKAGES
+RUN test -n "$GATE_PACKAGES" \
+      || { echo "GATE_PACKAGES build arg is required — build with worker-image/build.sh" >&2; exit 1; }
+RUN pip install --no-cache-dir --no-deps $GATE_PACKAGES \
+ && mkdir -p /opt/checks && ln -s /usr/local/bin /opt/checks/bin
 
 ARG PI_VERSION
 RUN test -n "$PI_VERSION" || { echo "PI_VERSION build arg is required — an unpinned agent is not a pinned image" >&2; exit 1; }
