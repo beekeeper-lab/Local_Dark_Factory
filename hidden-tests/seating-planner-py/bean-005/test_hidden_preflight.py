@@ -129,6 +129,21 @@ def test_the_capacity_check_counts_both_sides() -> None:
 # --- the five test ids the bean pins ----------------------------------------
 
 
+def _asserts(fn: ast.AST, defined: dict, seen: frozenset = frozenset()) -> bool:
+    """True if fn asserts, itself or through a helper defined in the same file.
+
+    v4 bean-004 asserted through `_assert_timestamp(entry)` and was refused.
+    """
+    for sub in ast.walk(fn):
+        if isinstance(sub, (ast.Assert, ast.Raise, ast.With, ast.Try)):
+            return True
+        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name):
+            name = sub.func.id
+            if name in defined and name not in seen and _asserts(defined[name], defined, seen | {name}):
+                return True
+    return False
+
+
 def test_the_pinned_tests_exist_and_assert_something() -> None:
     # The bean names five test ids by path and function. The gate runs them; this
     # asks a different question — whether they assert anything at all. A test
@@ -159,10 +174,7 @@ def test_the_pinned_tests_exist_and_assert_something() -> None:
             fn = defined.get(name)
             if fn is None:
                 problems.append(f"{rel}::{name} is not defined")
-            elif not any(
-                isinstance(sub, (ast.Assert, ast.Raise, ast.With, ast.Try))
-                for sub in ast.walk(fn)
-            ):
+            elif not _asserts(fn, defined):
                 problems.append(f"{rel}::{name} contains no assertion")
     assert not problems, f"the bean pins these and they are not there: {problems}"
 
