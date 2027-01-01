@@ -160,6 +160,11 @@ What the controller checks, so you may as well get it right:
   creates proves the task ran, not that it worked. Prefer a check of behaviour.
   `kind: manual` and `kind: judge` are refused in a task list — the controller
   cannot run them, and a criterion it cannot run is not a criterion.
+- **Keep a `command` verify short: a gate, a named test, or a one-line check.** A long
+  `python -c` script is code nobody has run, and when it is wrong no worker can pass it.
+  v4 bean-004 spent three attempts on a correct store because its 30-line script gave
+  two values to a `DELETE ... WHERE seq=?`. Put behaviour in a test file that a task
+  writes. If a short script is unavoidable, run the parts that do not need the new code.
 - **A task that writes tests before the fix verifies them with the red-test
   helper, never with `! pytest`.** A negated pytest passes on ANY failure, and
   bean-021's red test failed in its own setup (a weight of 120, outside the rules
