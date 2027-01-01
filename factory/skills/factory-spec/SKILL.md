@@ -145,6 +145,10 @@ tasks:
     teaching_note: Why this step exists, for the implementation document later.
 ```
 
+**Put double quotes around any `title` or one-line text that contains a colon.** Unquoted,
+`title: Add the store: tests` is not YAML, and there is no YAML parser here to tell you.
+The last line of the file is the last line of the last task, with nothing after it.
+
 What the controller checks, so you may as well get it right:
 
 - **Every acceptance criterion is claimed by at least one task** (`satisfies`).

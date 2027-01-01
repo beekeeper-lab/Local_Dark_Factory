@@ -441,5 +441,20 @@ cp "$WORK/tasks.keep2" factory/runs/R/tasks.yaml
 out="$(SPEC_CHECK_RUN_VERIFIES=0 sc)"
 check "a task list without one passes" "ok    red-test" "$out"
 
+printf '\n== tool-call markup left at the end of tasks.yaml ==\n'
+rm -f factory/runs/R/tasks.yaml.as-written
+printf '</content>\n</invoke>\n' >> factory/runs/R/tasks.yaml
+out="$(SPEC_CHECK_RUN_VERIFIES=0 sc)"
+check "the trailing tags are removed, and it says so" "removed tool-call markup left at the end: </content> </invoke>" "$out"
+check "and the task list is then checked"             "validates against task.schema.json" "$out"
+want "leaving the task list as it was" "differs" cmp -s "$WORK/tasks.keep2" factory/runs/R/tasks.yaml
+want "and keeping the file as written" "no copy" grep -qx '</invoke>' factory/runs/R/tasks.yaml.as-written
+printf 'title: a: b\n' >> factory/runs/R/tasks.yaml
+cp factory/runs/R/tasks.yaml "$WORK/tasks.broken"
+out="$(SPEC_CHECK_RUN_VERIFIES=0 sc)"
+check "any other broken YAML still fails" "is not parseable YAML" "$out"
+want "and is not touched" "changed" cmp -s "$WORK/tasks.broken" factory/runs/R/tasks.yaml
+cp "$WORK/tasks.keep2" factory/runs/R/tasks.yaml
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

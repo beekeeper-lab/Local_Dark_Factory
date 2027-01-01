@@ -96,6 +96,29 @@ if [ ! -f "$TASKS" ]; then
   printf '\nSPEC CHECK FAIL\n'
   exit 1
 fi
+# The model's own tool-call closing tags sometimes land at the end of the file it
+# wrote. The worker has no YAML parser, so it cannot see them: v4 bean-004 lost a
+# finished 48-minute plan to `</content>` and `</invoke>`. Only whole trailing lines
+# that are exactly such a tag go, only when the file does not parse as it stands,
+# and the file as written is kept beside it.
+if ! "$PIPELINE_DIR/yaml2json.sh" "$TASKS" >/dev/null 2>&1; then
+  stripped="$("$PY" - "$TASKS" <<'PYEOF'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+lines = text.rstrip().split("\n")
+gone = []
+while lines and (not lines[-1].strip() or re.fullmatch(r"</(content|invoke|parameter|function|tool_call|function_calls)>", lines[-1])):
+    gone.insert(0, lines.pop())
+gone = [g for g in gone if g.strip()]
+if gone and lines:
+    open(path + ".as-written", "w", encoding="utf-8").write(text)
+    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    print(" ".join(gone))
+PYEOF
+)"
+  [ -z "$stripped" ] || note "tasks.yaml" "removed tool-call markup left at the end: $stripped (original: $(basename "$TASKS").as-written)"
+fi
 TASKS_JSON="$("$PIPELINE_DIR/yaml2json.sh" "$TASKS")" || { bad "tasks.yaml" "is not parseable YAML"; printf '\nSPEC CHECK FAIL\n'; exit 1; }
 
 if [ -f "$VALIDATE" ] && [ -x "$PY" ]; then
