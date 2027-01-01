@@ -94,3 +94,4 @@
 {"run_id": "bean-001-20261231T204504Z", "repo": "seating-planner-py-v4", "verdict": "merge", "source": "evidence/reviews/bean-001-20261231T204504Z.md"}
 {"run_id": "bean-002-20261231T212437Z", "repo": "seating-planner-py-v4", "verdict": "do-not-merge, then merge after operator fix", "source": "evidence/reviews/bean-002-20261231T212437Z.md"}
 {"run_id": "bean-003-20261231T225355Z", "repo": "seating-planner-py-v4", "verdict": "do-not-merge, then merge after operator fix", "source": "evidence/reviews/bean-003-20261231T225355Z.md"}
+{"run_id": "bean-004-20270101T003659Z", "repo": "seating-planner-py-v4", "verdict": "do-not-merge, then merge after operator fix", "source": "evidence/reviews/bean-004-20270101T003659Z.md"}
