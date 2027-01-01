@@ -18,6 +18,8 @@ somewhere, and find out where. You did not write this code: read it as a strange
      a defect; so is a bool result that is not a bool
    - three or more items where the test uses two, and a realistic large size
    - a failure half way through, a timeout, and two callers at once
+     Where the code has a time limit, build an event big enough to hit it (hundreds of
+     items, thousands of rules). Is the answer still true, and the same on a second run?
    - an argument that is accepted and then ignored. List every field of each input type
      this code reads; for each field it never looks at (`enabled`, a group beside a list),
      set that field and see whether the answer should have changed
