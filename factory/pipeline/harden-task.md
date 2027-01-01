@@ -25,6 +25,8 @@ somewhere, and find out where. You did not write this code: read it as a strange
      set that field and see whether the answer should have changed
    - two inputs that overlap in part, where the test uses two that are equal
    - what the code REPORTS: does it blame the right thing, all of it, and nothing else?
+     Does it claim success for something it never checked, such as a rule that applies to
+     nobody? "Nothing to check" is not "passed"
 3. For every input that gives a wrong answer, add a test that fails, run it and see it
    fail, then fix the code and see it pass. A defect in code from an earlier bean that
    you may not write to goes in your final message instead.
@@ -40,7 +42,9 @@ value that has no sensible meaning for its field (an infinite distance, a string
 list belongs) is a defect if the code stores it: refuse it, with a test.
 
 The same goes for a choice the spec declared in its open questions. The bean outranks the
-spec: if that choice makes an impossible case pass, or a good case fail, it is a defect.
+spec: if that choice makes an impossible case pass, or a good case fail, it is a defect. So is
+input this code receives and then misreports, even if an earlier part should have refused
+it: refuse it here, by name.
 
 If you try hard and nothing is wrong, keep the tests that cover something new, change no
 source, and say what you tried. Inventing a defect is worse than finding none.
