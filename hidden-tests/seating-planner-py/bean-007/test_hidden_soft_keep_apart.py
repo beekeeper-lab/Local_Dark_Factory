@@ -32,6 +32,10 @@ this corpus. Confirmed this rewrite still fails 3 of 3 against bean-007's own
 original merged tree (043e705, before bean-021's fix) and still passes
 against the current main (with bean-021's fix) — the regression-detection
 property this suite exists for is unchanged.
+
+2027-01-01 UPDATE: v4 gave Guest's household and reserved_seat, and solve's
+time_limit_s, no default. The bean names them and does not say they may be left
+out, so they are passed where the build has them. No assertion changed.
 """
 
 from __future__ import annotations
@@ -105,6 +109,8 @@ def _solve(event: Any) -> dict[str, str]:
     kwargs: dict[str, Any] = {}
     if "mode" in inspect.signature(solve_fn).parameters:
         kwargs["mode"] = "planning"
+    if "time_limit_s" in inspect.signature(solve_fn).parameters:
+        kwargs["time_limit_s"] = 10.0
     result = solve_fn(event, **kwargs)
     assert result.status == "feasible", f"a valid chart exists, solver said {result.status!r}"
     return dict(result.assignments)
@@ -120,8 +126,11 @@ def _event(capacities: list[int], n_guests: int, rules: list[tuple[str, str, int
         Table(id=f"t{i}", name=f"T{i}", capacity=c, shape=_round(), position=(0.0, float(i)))
         for i, c in enumerate(capacities)
     ]
+    plain = {"household": "h", "reserved_seat": False}
+    fields = {f.name for f in dataclasses.fields(Guest)}
+    extra = {k: v for k, v in plain.items() if k in fields}
     guests = [
-        Guest(id=f"g{i}", name=f"G{i}", **{status_field: RsvpStatus.CONFIRMED})
+        Guest(id=f"g{i}", name=f"G{i}", **extra, **{status_field: RsvpStatus.CONFIRMED})
         for i in range(n_guests)
     ]
     kinds = {"same": kind_enum.SAME_TABLE, "diff": kind_enum.DIFFERENT_TABLE}
