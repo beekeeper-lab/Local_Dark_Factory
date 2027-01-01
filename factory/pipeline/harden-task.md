@@ -30,5 +30,9 @@ Stay inside what the bean asks for. Do not add features, refactor, rename anythi
 public, or weaken an existing test. Keep new tests few and pointed: the diff has a
 size budget. Put them in the existing test files for this area.
 
+Before you finish, reread what you were going to report as "accepted, not changed". A
+value that has no sensible meaning for its field (an infinite distance, a string where a
+list belongs) is a defect if the code stores it: refuse it, with a test.
+
 If you try hard and nothing is wrong, keep the tests that cover something new, change no
 source, and say what you tried. Inventing a defect is worse than finding none.
