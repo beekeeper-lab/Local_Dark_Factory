@@ -41,6 +41,15 @@ context:
     turning it on is setting enabled to true. Disabled rules are already ignored by the
     solver and the pre-flight check. bean-003's own template test asserts that every
     template rule starts enabled; that one expectation changes with this bean.
+
+    How this build differs from the one measured above. Its template rules have ids
+    that start with "tpl-" and name no group: TEMPLATE_CATEGORIES maps each category to
+    its rule specs. The accessible-seating rule is tpl-accessible-seating-min-distance:
+    hard, min_distance, no weight, no group, target steps, distance_m 2.0. The vendors
+    rule is a soft min_distance rule. This build's solver does not refuse an enabled
+    hard min_distance rule; it reports the rule unevaluable, so the template event
+    already solves, and ac1 guards that it still does. The change that remains is the
+    owner's decision: the accessible-seating rule starts disabled.
 allowed_write_paths:
   - src/seating_planner/rules/template.py
   - tests/rules/**
@@ -49,7 +58,7 @@ acceptance_criteria:
     text: An event whose rules are exactly default_wedding_rules(), with one group per template category and enough seats for every guest, solves in planning mode with every guest seated.
     verify: { kind: test, test_id: "tests/rules/test_template_defaults.py::test_template_event_solves" }
   - id: ac2
-    text: The template's template-accessible_seating rule is present with enabled false and is otherwise the same rule as before (hard, min_distance, no weight, group accessible_seating, target dance_floor, two zones), so setting enabled to true alone restores it; it stays disabled through to_dict and from_dict.
+    text: The template's tpl-accessible-seating-min-distance rule is present with enabled false and is otherwise the same rule as before (hard, min_distance, no weight, no group, target steps, distance_m 2.0), so setting enabled to true alone restores it; it stays disabled through to_dict and from_dict.
     verify: { kind: test, test_id: "tests/rules/test_template_defaults.py::test_accessible_rule_starts_disabled" }
   - id: ac3
     text: The other six template rules are unchanged, and each starts enabled.
@@ -68,7 +77,7 @@ definition_of_done:
   - gates green
   - spec and impl-detail docs accepted
 non_goals:
-  - no change to how the solver treats min_distance rules; an enabled hard min_distance rule is still refused
+  - no change to how the solver treats min_distance rules; an enabled hard min_distance rule behaves exactly as on main
   - no pre-flight warning about rules the solver cannot express
   - no change to what happens when a template rule names a group the event does not have
 dependencies: [bean-003]

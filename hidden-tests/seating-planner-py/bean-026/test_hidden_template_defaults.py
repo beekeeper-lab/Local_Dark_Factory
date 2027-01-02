@@ -38,7 +38,23 @@ _SRC = str(WORK / "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-ACCESSIBLE = "template-accessible_seating"
+
+
+def _is_v4() -> bool:
+    """The build whose TEMPLATE_CATEGORIES maps each category to its rule specs."""
+    from seating_planner.rules.template import TEMPLATE_CATEGORIES
+
+    return isinstance(TEMPLATE_CATEGORIES, dict) and not any(
+        isinstance(value, str) for value in TEMPLATE_CATEGORIES.values()
+    )
+
+
+ACCESSIBLE = "tpl-accessible-seating-min-distance" if _is_v4() else "template-accessible_seating"
+# What the accessible rule is bound to and measures, in each build's own template.
+ACCESSIBLE_GROUPS = () if _is_v4() else ("accessible_seating",)
+ACCESSIBLE_MEASURE = (
+    {"target": "steps", "distance_m": 2.0} if _is_v4() else {"target": "dance_floor", "min_zones": 2}
+)
 
 # bean-003's template, as shipped: id -> (kind, weight, groups); all soft.
 OTHERS = {
@@ -73,6 +89,17 @@ V3_OTHERS = {
 }
 
 
+# The seating-planner-py-v4 build's template, as its main shipped it (no groups).
+V4_OTHERS = {
+    "tpl-couples-same-table": ("same_table", 80, ()),
+    "tpl-households-same-table": ("same_table", 70, ()),
+    "tpl-immediate-family-same-table": ("same_table", 60, ()),
+    "tpl-wedding-party-same-table": ("same_table", 50, ()),
+    "tpl-children-same-table": ("same_table", 40, ()),
+    "tpl-vendors-min-distance": ("min_distance", 30, ()),
+}
+
+
 def _is_v3() -> bool:
     from seating_planner.rules import Rule
 
@@ -86,6 +113,8 @@ def _is_v2() -> bool:
 
 
 def _others() -> dict[str, tuple[str, int, tuple[str, ...]]]:
+    if _is_v4():
+        return V4_OTHERS
     if _is_v3():
         return V3_OTHERS
     return V2_OTHERS if _is_v2() else OTHERS
@@ -120,8 +149,8 @@ def _make_rule(*, id: str, kind: Any, hardness: Any, weight: Any, groups: tuple[
     if "group_ids" in names:
         kw["group_ids"] = groups
     else:
-        assert len(groups) == 1, "v2 binds one group per rule"
-        kw["group_id" if "group_id" in names else "group"] = groups[0]
+        assert len(groups) <= 1, "v2 and later bind at most one group per rule"
+        kw["group_id" if "group_id" in names else "group"] = groups[0] if groups else None
     return Rule(id=id, hardness=hardness, weight=weight, **kw)
 
 
@@ -129,7 +158,7 @@ def _categories() -> dict[str, str]:
     """slug -> display name; the original exposes a dict, v2 a tuple of slugs."""
     from seating_planner.rules.template import TEMPLATE_CATEGORIES
 
-    if isinstance(TEMPLATE_CATEGORIES, dict):
+    if isinstance(TEMPLATE_CATEGORIES, dict) and not _is_v4():
         return dict(TEMPLATE_CATEGORIES)
     return {slug: slug.replace("_", " ").title() for slug in TEMPLATE_CATEGORIES}
 
@@ -232,9 +261,9 @@ def test_accessible_rule_is_present_and_disabled() -> None:
     assert _kind(rule) is RuleType.MIN_DISTANCE
     assert rule.hardness is Hardness.HARD
     assert rule.weight is None
-    assert _groups(rule) == ("accessible_seating",)
-    assert rule.target == "dance_floor"
-    assert rule.min_zones == 2
+    assert _groups(rule) == ACCESSIBLE_GROUPS
+    for field, value in ACCESSIBLE_MEASURE.items():
+        assert getattr(rule, field) == value, field
 
 
 def test_enabling_the_accessible_rule_is_one_field() -> None:
@@ -244,9 +273,8 @@ def test_enabling_the_accessible_rule_is_one_field() -> None:
         kind=_kind(rule),
         hardness=rule.hardness,
         weight=None,
-        groups=("accessible_seating",),
-        target="dance_floor",
-        min_zones=2,
+        groups=ACCESSIBLE_GROUPS,
+        **ACCESSIBLE_MEASURE,
     )
     assert dataclasses.replace(rule, enabled=True) == as_shipped, (
         "apart from enabled, the rule must be the one bean-003 shipped"

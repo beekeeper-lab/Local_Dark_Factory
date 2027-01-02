@@ -9,6 +9,14 @@
   "approved_at": "2026-09-14T18:38:56Z",
   "amendments": [
     {
+      "date": "2027-01-02",
+      "change": "bean-026: the background, ac2 and the first non-goal describe the v4 build's own template (rule id, target, distance, no group) instead of the v3 build's",
+      "by": "Claude Opus 5.6 (automated; Gregg asked for the full set on 2027-01-01)",
+      "reopens_approval": false,
+      "rule": "names and values only; the owner's decision (the accessible-seating rule starts disabled, otherwise unchanged) is the same",
+      "note": "v4's template was built from bean-003, which leaves these values open. Changed before bean-026 was run."
+    },
+    {
       "date": "2027-01-01",
       "change": "beans 011-033 name their public API as a constraint",
       "by": "Claude Opus 5.6 (automated; Gregg asked for the full set on 2027-01-01)",
