@@ -103,7 +103,7 @@ def _accept_and_optimize() -> tuple[Any, Any]:
     try:
         from seating_planner.solver.proposal import accept, optimize as opt
     except ImportError:
-        from seating_planner.solver import proposals as pm
+        from seating_planner import solver as pm
 
         def accept(repo: Any, proposal: Any, actor: str) -> None:
             if hasattr(repo, "accept"):

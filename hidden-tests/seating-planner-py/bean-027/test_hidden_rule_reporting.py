@@ -94,7 +94,7 @@ def _state_word(name: str) -> str:
     try:
         return str(getattr(importlib.import_module("seating_planner.solver.result"), name))
     except ImportError:
-        return str(getattr(importlib.import_module("seating_planner.solver.interpret").RuleState, name).value)
+        return str(getattr(importlib.import_module("seating_planner.solver").RuleState, name).value)
 
 
 # Parametrizing would hide a failing mode: verify.sh reads a test as passed

@@ -148,7 +148,7 @@ def _shortfall(report: Any) -> int:
     import re  # v3 states the shortage only in the add_capacity message
 
     for rec in report.recommendations:
-        m = re.search(r"(\d+) eligible guests need more seats than the (\d+) seats", rec.message)
+        m = re.search(r"(\d+) eligible guests (?:need more seats than the|but the tables seat only) (\d+)", rec.message)
         if rec.kind == "add_capacity" and m:
             return int(m.group(1)) - int(m.group(2))
     return 0

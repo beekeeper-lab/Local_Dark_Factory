@@ -46,7 +46,10 @@ def _kind(name: str, fallback: str) -> str:
     try:
         from seating_planner.solver import report as _rep
     except ImportError:  # v3
-        from seating_planner.solver import infeasibility as _rep
+        try:
+            from seating_planner.solver import infeasibility as _rep
+        except ImportError:  # no such module: the plain kind names apply
+            return fallback
         name = name.replace("KIND_", "RECOMMEND_")
 
     return getattr(_rep, name, fallback)

@@ -173,7 +173,10 @@ def _lock_advice(report: Any, guest: str) -> list[Any]:
     try:
         _report = importlib.import_module("seating_planner.solver.report")
     except ImportError:  # this build keeps the kinds in solver.infeasibility
-        _report = importlib.import_module("seating_planner.solver.infeasibility")
+        try:
+            _report = importlib.import_module("seating_planner.solver.infeasibility")
+        except ImportError:  # no such module: the plain kind names below apply
+            _report = importlib.import_module("seating_planner.solver")
 
     kind_unlock = getattr(_report, "KIND_UNLOCK", "unlock")
     return [r for r in report.recommendations if r.kind == kind_unlock and guest in _rec_text(r)]
@@ -185,7 +188,10 @@ def _blames_rules(report: Any) -> bool:
     try:
         _report = importlib.import_module("seating_planner.solver.report")
     except ImportError:  # this build keeps the kinds in solver.infeasibility
-        _report = importlib.import_module("seating_planner.solver.infeasibility")
+        try:
+            _report = importlib.import_module("seating_planner.solver.infeasibility")
+        except ImportError:  # no such module: the plain kind names below apply
+            _report = importlib.import_module("seating_planner.solver")
 
     kind_change = getattr(_report, "KIND_CHANGE_HARD_RULE", "change_hard_rule")
     return any(r.kind == kind_change for r in report.recommendations)
