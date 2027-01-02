@@ -180,7 +180,10 @@ def _audit_len(repo: Any) -> int:
 
     from seating_planner.store import entries
 
-    conn = sqlite3.connect(str(repo._db_path))
+    path = getattr(repo, "_db_path", None)
+    if path is None:  # this build keeps only its open connection
+        path = repo._conn.execute("PRAGMA database_list").fetchone()[2]
+    conn = sqlite3.connect(str(path))
     try:
         return len(entries(conn, "ev-017"))
     finally:
